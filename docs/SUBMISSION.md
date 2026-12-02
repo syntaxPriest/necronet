@@ -1,31 +1,45 @@
 # Kiroween submission draft
 
-Working notes for the Devpost entry. Fill in the bracketed parts after doing the Kiro work. Don't submit this file's wording unedited.
+Working notes for the Devpost entry.
 
-## Demo video (under 3:00)
+## Demo video (recorded 2026-12-02, about 2:15)
 
-Pages that raise cleanly and look good on camera (tested 2026-12-02):
+Recorded from the live site with Playwright, voiceover by macOS `say` (Daniel). Scenes:
 
-| Page | Capture | Why it's good |
+| # | Shot | Voiceover |
 |---|---|---|
-| www.homestarrunner.com | 2003 | Archived Flash plays through Ruffle |
-| www.newgrounds.com | 2001 | 3 Flash movies |
-| www.newgrounds.com | 1998 | Shows the "lost to time" plaque for a SWF that was never archived |
-| www.angelfire.com | 2001 | 93 images restored; dense 2001 portal |
-| www.altavista.com | 2000 | 132 links rewired; click through to other pages in 2000 |
-| geocities.com/Area51/ | 2005 | Diagnosis: "now redirects to" another site |
+| 0 | Title card | "This is Necronet." |
+| 1 | Landing page, famous dead-site cards | "Links die. A huge share of the web from ten years ago is already gone. Necronet brings it back. Paste a dead address, or pick a famous dead site." |
+| 2 | Type geocities.com/Area51/ → diagnosis + years | "First, it checks the pulse. GeoCities Area 51 now just redirects to Yahoo. Then it reads every year the Wayback Machine kept." |
+| 3 | Raise → ritual → page alive → Autopsy → time bar | "Raise it, and every image, stylesheet, frame and link is rewired to the same moment in time. The Autopsy lists every repair. The time bar jumps between years." |
+| 4 | Homestar Runner 2003, Flash playing | "Flash plays again, through Ruffle. And if the archive never kept a movie, Necronet says so, instead of pretending." |
+| 5 | AltaVista 2000, click a link | "Links stay in the past. Click one, and you land on the same site, in the same year." |
+| 6 | Bebo 2007 → Keep it → the file opened on its own | "Keep it packs the page into a single file, images and all. It opens anywhere, with no server. A real second life." |
+| 7 | Graveyard drawer | "Every page you raise is kept in your Graveyard, stored only in your browser." |
+| 8 | Healer on the GeoCities Wikipedia article | "Necronet also repairs pages that are still alive. Give it a Wikipedia article. It checks every outbound link, finds the dead ones, and hands back the nearest archived copy. Raise each one, or export the fixes as CSV or Markdown." |
+| 9 | Kiro spec tasks.md and kiro-sessions on GitHub | "The later features were built in Kiro, straight from the spec. Each began as a requirement and a design section, then Kiro wrote the code. Eleven sessions, and every transcript is in the repo." |
+| 10 | End card | "Necronet. Every dead link deserves a second life." |
 
-Keep third-party brand logos out of the thumbnail and title card. Use no copyrighted music.
+No third-party music. Brand names appear only as the archived sites themselves.
 
-| Time | Shot | Voiceover (draft) |
-|---|---|---|
-| 0:00–0:15 | Crypt screen, cursor on the URL field | "A third of the links from 2013 are already dead. Necronet brings them back." |
-| 0:15–0:40 | Paste geocities.com/Area51/ → diagnosis panel, year timeline | "It checks the pulse first: DNS gone, timeout, or quietly redirected somewhere else. Then it reads 25 years of the Wayback Machine." |
-| 0:40–1:10 | Raise → ritual → page alive. Open the Autopsy drawer | "Raise rewires every image, stylesheet, frame and link to the same moment in time, and the Autopsy shows every repair it made." |
-| 1:10–1:40 | Homestar Runner 2003, Flash playing | "Flash plays again through Ruffle. If the archive never kept the movie, Necronet says so instead of pretending." |
-| 1:40–2:05 | Time scrubber across years; click a link inside a raised page | "Links stay in the past. You can browse 2001 like it's 2001." |
-| 2:05–2:35 | Graveyard drawer, then AltaVista 2000: search box shown disabled, links clickable | "Every page you raise is kept in your Graveyard. Forms are switched off honestly, because the servers behind them died years ago." |
-| 2:35–2:55 | Kiro: spec, hooks firing, a task being run | "Built with Kiro: [spec-driven tasks / hooks / steering, shown honestly]." |
+## Devpost fields (draft)
+
+- **Name:** Necronet
+- **Tagline:** Every dead link deserves a second life.
+- **Category:** Resurrection
+- **Try it:** https://necronet-nu.vercel.app
+- **Repo:** https://github.com/syntaxPriest/necronet
+- **Built with:** next.js, react, typescript, kiro, claude-code, wayback-machine, ruffle, cheerio, fast-check, vercel
+
+**Inspiration.** Every old bookmark folder and Wikipedia reference list is full of dead links. The Wayback Machine saved the bytes, but archived pages often load half-broken, and nobody fixes the links that point at them.
+
+**What it does.** Paste a dead address. Necronet checks whether the site is really dead (DNS gone, HTTP error, timeout, or quietly redirected), shows every year the archive kept, and raises the page with every image, stylesheet, frame and link rewired to the same moment, so you can click around 2001 like it's 2001. Flash plays again through Ruffle, and old MIDI soundtracks play on click. "Keep it" downloads the page as one self-contained file. The link-rot healer scans any live page, finds its dead outbound links and hands back the nearest archived copy of each, with CSV and Markdown export.
+
+**How we built it.** Next.js on Vercel. A server-side repair engine fetches raw Wayback captures and rewrites every URL in HTML and CSS; raised pages run in an opaque-origin sandbox. Claude Code built the core; Kiro built five later features from the spec (details below). 121 tests, many property-based with fast-check.
+
+**Challenges.** Archived pages are messy: wrong encodings, framesets, SWFs the archive never kept, captures that are really error pages. The healer had to learn the difference between "dead" and "blocks robots": LinkedIn answers 999, YouTube sends oversized headers, and some sites are just slow, so those go in a separate "not confirmed dead" group.
+
+**What's next.** A browser extension that offers the raised copy whenever you hit a dead link, and a bulk mode for fixing a whole site's references.
 
 ## Kiro write-up (draft, accurate as of 2026-12-02)
 
@@ -52,6 +66,7 @@ Edit it into your own words before pasting into Devpost. Keep the who-built-what
   - fed real failures back to Kiro
   - committed each task
   - made one small fix itself: treating LinkedIn's non-standard 999 status as alive
+- **Claude Code, after the Kiro phase:** the white/black/red redesign, the famous dead-site examples, "Keep it" (download a raised page as one file), and a fix so one archive error can't fail a whole healer scan.
 
 **Spec-driven development**
 
@@ -75,7 +90,7 @@ The repo defines three hooks:
 - keep the Autopsy panel in sync with new repair types
 - check user-facing text against the product voice
 
-They run in the Kiro IDE. This project's Kiro work was done in Kiro CLI, where the hooks did not fire automatically. Claude Code did the same loop by hand: run `npm test` and `tsc` after each Kiro session and hand failures back. [If you open the project in the Kiro IDE and trigger a hook before submitting, describe that here. Otherwise say plainly that the hooks are defined but were run by hand.]
+They run in the Kiro IDE. This project's Kiro work was done in Kiro CLI, where the hooks did not fire automatically. The same loop was run by hand instead: `npm test` and `tsc` after each Kiro session, with any failures handed back to Kiro.
 
 **Steering**
 
@@ -93,4 +108,4 @@ They run in the Kiro IDE. This project's Kiro work was done in Kiro CLI, where t
 
 **MCP**
 
-`.kiro/settings/mcp.json` configures the fetch server, but it wasn't used in the CLI sessions. [Say so, or remove this line.]
+`.kiro/settings/mcp.json` configures the fetch server, but it wasn't used in the CLI sessions.
