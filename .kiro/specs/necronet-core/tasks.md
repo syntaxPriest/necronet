@@ -33,9 +33,9 @@
   - [x] 7.2 For each dead link, offer the Necronet resurrection link and a closest-capture date
   - [x] 7.3 Export the replacements as CSV / Markdown
 
-- [ ] 8. Ritual polish
-  - [ ] 8.1 Bigger reanimation: full-width EKG that flatlines, spikes, then beats in sync with the reveal
-  - [ ] 8.2 Optional heartbeat sound on raise (muted by default)
+- [x] 8. Ritual polish
+  - [x] 8.1 Bigger reanimation: full-width EKG that flatlines, spikes, then beats in sync with the reveal
+  - [x] 8.2 Optional heartbeat sound on raise (muted by default)
 
 - [ ] 9. Resilience
   - [ ] 9.1 In-memory LRU cache for captures (key: ts+url), so repeat views don't refetch

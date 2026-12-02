@@ -1,0 +1,104 @@
+[tool] Creating task list: Implement Task 8 'Ritual polish' for Necronet
+[tool] status: Completed
+[tool] Reading tasks.md:1, page.tsx:1, globals.css:1
+[tool] status: Completed
+Now I have a complete picture. Let me also check the design.md file:
+[tool] Finding **/*.md in .kiro
+[tool] status: Completed
+[tool] Reading design.md:1
+[tool] status: Completed
+[tool] Completing #1
+[tool] status: Completed
+Now I'll implement everything. The changes to `page.tsx` will cover tasks 2, 3, and 4 together (they're all in the same file). Let me start:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now add the Web Audio heartbeat function and the raise useEffect right before the existing deep-link useEffect:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now add the `toggleSound` callback and update the existing `raise` callback to store the raising snapshot for the ritual display. First, add `raisingSnap` state near the other state:
+[tool] Editing page.tsx
+[tool] status: Completed
+Update the `raise` callback to capture the snapshot being raised:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now add a `toggleSound` callback:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now replace the ritual section in the JSX. The current ritual is:
+```jsx
+{phase === "raising" && (
+  <div className="ritual">
+    <div className="ritual-inner">
+      <h2>It&apos;s alive…</h2>
+      <p>stitching {picked ? fmt(picked.ts) : ""} back together</p>
+    </div>
+  </div>
+)}
+```
+
+I'll replace it with the full EKG cinematic, and also update the crypt section to add the speaker toggle button:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now add the speaker toggle button to the crypt section. It should appear when phase is idle/probing/diagnosed. I'll add it to the crypt-inner, right after the heal link:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now close the crypt section properly. Let me check the structure around the crypt section close tag:
+[tool] Searching for 'sound-toggle|</section>|crypt section' in page.tsx
+[tool] status: Completed
+[tool] Reading page.tsx:339-363
+[tool] status: Completed
+Good — the button is inside the crypt `<section>` correctly. Now I need to also suppress the bottom EKG bar during the raising phase (since we now have the full-screen ritual EKG). Let me update that condition:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now add all the CSS for the new ritual overlay, EKG segments, and sound toggle button to `globals.css`:
+[tool] Editing globals.css
+[tool] status: Completed
+Now let's verify the page.tsx looks correct end-to-end around the key new sections:
+[tool] Reading page.tsx:2-91, page.tsx:91-180, page.tsx:181-270, page.tsx:311-390
+[tool] status: Completed
+There's a corrupted block — the file seems to have gotten some garbage during the multiple edits. Let me read the full current state of page.tsx to assess the damage:
+[tool] Reading page.tsx:1
+[tool] status: Completed
+The file looks good overall but I see a corrupted section in the read output from earlier (it was just a display artifact from the tool's read). Let me check the actual current state of the goModern function and around it more carefully:
+[tool] Searching for 'osc\.connect\(gain\)' in page.tsx
+[tool] status: Completed
+Good — only one `osc.connect(gain)` line. The file is clean. The duplicate I saw in the read output earlier was a display glitch. Now let me mark tasks 2, 3, 4 complete and do the final file edits:
+[tool] Completing #2, #3, #4
+[tool] status: Completed
+Now update tasks.md to mark 8, 8.1, and 8.2 as done:
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Completing #5
+[tool] status: Completed
+Finally, add the Ritual section to design.md:
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+Done. Here's what was implemented:
+
+---
+
+**8.1 — EKG cinematic**
+
+The `.ritual` overlay now fills the screen with a full-width inline SVG split into three sequenced paths:
+
+- **Flatline** (0–0.35 s): a dashed `--blood` red line draws in from the left, hinting at the dead site.
+- **Shock spikes** (0.3–0.85 s): two tall defibrillator spikes in `--life` green, drawn fast with a `cubic-bezier`. The existing `.flash` overlay (which fires at `raise()` call time) lands on the strongest spike.
+- **Heartbeat** (0.85 s→): two repeating QRS waveforms scroll in and loop in `--life` green as the page fades in behind.
+
+The site year is shown in Instrument Serif at `clamp(72px, 16vw, 160px)` above the EKG line; the URL in JetBrains Mono beneath it. Total sequence: ~1.4 s before the raised page takes over. No new dependencies — CSS/SVG only.
+
+**8.2 — Heartbeat sound**
+
+A `🔇/🔊` button sits `position: absolute; bottom/right: 24px` inside the crypt, remembered in `localStorage` (`necronet:sound`) with `try/catch`. When enabled, `raise()` triggers a Web Audio synthesis: four `OscillatorNode` thumps at 60→30 Hz with a sharp attack and exponential decay — lub-dub at 0.05/0.27 s, then again at 0.9/1.12 s when the rhythm settles.
+
+**prefers-reduced-motion**
+
+`matchMedia` is watched on mount. When reduced motion is active: sound is skipped, and `.ritual-reduced` on the overlay disables all three `stroke-dashoffset` animations so the full EKG trace appears immediately as a static image.
+
+**Deep-link boot**
+
+The `/?url=…&ts=…` path already called `raise()` on mount. `raise()` now sets `raisingSnap` first, so the ritual overlay correctly shows the year and URL even on a cold open from a shared link.

@@ -37,6 +37,8 @@ function saveGraves(g: Grave[]) {
 
 export default function Necronet() {
   const [phase, setPhase] = useState<Phase>("idle");
+  const phaseRef = useRef<Phase>("idle");
+  const setPhaseAndRef = useCallback((p: Phase) => { phaseRef.current = p; setPhase(p); }, []);
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
   const [probe, setProbe] = useState<Probe | null>(null);
@@ -54,12 +56,74 @@ export default function Necronet() {
   const [flash, setFlash] = useState(0);
   const modernCache = useRef(new Map<string, string>());
   const modernAbort = useRef<AbortController | null>(null);
+  // snapshot actively being raised — shown in the ritual overlay
+  const [raisingSnap, setRaisingSnap] = useState<Snapshot | null>(null);
+  // ritual overlay controls
+  const [ritualStatus, setRitualStatus] = useState("");
+  const [ritualFading, setRitualFading] = useState(false);
+  // refs shared across the raise() callback and the iframe onLoad handler
+  const iframeLoadedRef = useRef(false);
+  const minTimeElapsedRef = useRef(false);
+  const ritualTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const tryRevealRef = useRef<(() => void) | null>(null);
 
   const [rebornReady, setRebornReady] = useState(false);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // 8.2 — speaker toggle, persisted in localStorage
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  // 8.1 — prefers-reduced-motion detection
+  const [reducedMotion, setReducedMotion] = useState(false);
+
   useEffect(() => setGraves(loadGraves()), []);
+
+  // Load sound preference and detect reduced motion on mount
+  useEffect(() => {
+    try {
+      setSoundEnabled(localStorage.getItem("necronet:sound") === "1");
+    } catch { /* private mode */ }
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+
+  // 8.2 — lub-dub heartbeat via Web Audio API
+  const playHeartbeat = useCallback(() => {
+    try {
+      const ctx = new AudioContext();
+      // One low thump: oscillator + gain envelope
+      const thump = (t: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(60, t);
+        osc.frequency.exponentialRampToValueAtTime(30, t + 0.12);
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(0.9, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        osc.start(t);
+        osc.stop(t + 0.22);
+      };
+      // lub at t=0, dub at t=0.22s — matches the two-spike shock rhythm
+      thump(ctx.currentTime + 0.05);
+      thump(ctx.currentTime + 0.27);
+      // second heartbeat cycle at ~0.9s when rhythm settles
+      thump(ctx.currentTime + 0.9);
+      thump(ctx.currentTime + 1.12);
+    } catch { /* AudioContext unavailable or blocked */ }
+  }, []);
+
+  // Trigger heartbeat sound when raising begins
+  useEffect(() => {
+    if (phase === "raising" && soundEnabled && !reducedMotion) {
+      playHeartbeat();
+    }
+  }, [phase, soundEnabled, reducedMotion, playHeartbeat]);
 
   // Deep link boot: /?url=<url>&ts=<ts> raises immediately on mount.
   useEffect(() => {
@@ -127,7 +191,7 @@ export default function Necronet() {
     if (!target) return;
     setInput(target);
     setError("");
-    setPhase("probing");
+    setPhaseAndRef("probing");
     try {
       const res = await fetch(`/api/probe?url=${encodeURIComponent(target)}`);
       const data = (await res.json()) as Probe & { error?: string };
@@ -140,25 +204,76 @@ export default function Necronet() {
       const best = [...counts.entries()].sort((a, b) => b[1] - a[1] || Number(a[0]) - Number(b[0]))[0][0];
       setYear(best);
       setPicked(data.snapshots.find((s) => s.ts.startsWith(best)) ?? data.snapshots[0]);
-      setPhase("diagnosed");
+      setPhaseAndRef("diagnosed");
     } catch (e) {
       setError((e as Error).message);
-      setPhase("idle");
+      setPhaseAndRef("idle");
     }
   }, []);
 
   const raise = useCallback((snap: Snapshot) => {
     modernAbort.current?.abort();
-    setPhase("raising");
+    setRaisingSnap(snap);
+    setPhaseAndRef("raising");
     setMode("original");
     setAutopsy(null);
     setErrors([]);
     setFlash((f) => f + 1);
-    setTimeout(() => {
-      setFrameSrc(`/api/raise?ts=${snap.ts}&url=${encodeURIComponent(snap.original)}`);
-      setPhase("raised");
-      history.replaceState(null, "", `/?url=${encodeURIComponent(snap.original)}&ts=${snap.ts}`);
-    }, 1400);
+    setRitualStatus("");
+    setRitualFading(false);
+
+    // Reset per-raise flags
+    iframeLoadedRef.current = false;
+    minTimeElapsedRef.current = false;
+    // Clear any timers from a previous raise
+    ritualTimersRef.current.forEach(clearTimeout);
+    ritualTimersRef.current = [];
+
+    // Start loading the iframe immediately (it renders behind the z-40 overlay)
+    const src = `/api/raise?ts=${snap.ts}&url=${encodeURIComponent(snap.original)}`;
+    setFrameSrc(src);
+    history.replaceState(null, "", `/?url=${encodeURIComponent(snap.original)}&ts=${snap.ts}`);
+
+    // Called whenever a condition flips; reveals page when both are true (or cap fires)
+    const tryReveal = () => {
+      if (!iframeLoadedRef.current || !minTimeElapsedRef.current) return;
+      ritualTimersRef.current.forEach(clearTimeout);
+      ritualTimersRef.current = [];
+      setRitualFading(true);
+      const t = setTimeout(() => {
+        setRitualFading(false);
+        setPhaseAndRef("raised");
+      }, 600);
+      ritualTimersRef.current = [t];
+    };
+    tryRevealRef.current = tryReveal;
+
+    // Minimum ritual time: 2.2 s
+    const tMin = setTimeout(() => {
+      minTimeElapsedRef.current = true;
+      tryReveal();
+    }, 2200);
+
+    // Status lines if the archive is slow
+    const tStatus1 = setTimeout(() => setRitualStatus("Still digging…"), 8000);
+    const tStatus2 = setTimeout(() => setRitualStatus("The archive is slow tonight."), 13000);
+
+    // Safety cap: reveal at 25 s regardless
+    const tCap = setTimeout(() => {
+      iframeLoadedRef.current = true;
+      minTimeElapsedRef.current = true;
+      tryReveal();
+    }, 25000);
+
+    ritualTimersRef.current = [tMin, tStatus1, tStatus2, tCap];
+  }, []);
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      try { localStorage.setItem("necronet:sound", next ? "1" : "0"); } catch { /* private mode */ }
+      return next;
+    });
   }, []);
 
   const goModern = useCallback(async () => {
@@ -210,7 +325,11 @@ export default function Necronet() {
 
   const back = () => {
     modernAbort.current?.abort();
-    setPhase(probe ? "diagnosed" : "idle");
+    // Cancel any in-progress ritual
+    ritualTimersRef.current.forEach(clearTimeout);
+    ritualTimersRef.current = [];
+    setRitualFading(false);
+    setPhaseAndRef(probe ? "diagnosed" : "idle");
     setFrameSrc("");
     setDrawer("none");
     history.replaceState(null, "", "/");
@@ -277,16 +396,21 @@ export default function Necronet() {
             )}
             {error && <div className="err">{error}</div>}
           </div>
+          {/* 8.2 — speaker toggle, bottom-right of crypt */}
+          <button
+            className={`sound-toggle${soundEnabled ? " on" : ""}`}
+            onClick={toggleSound}
+            title={soundEnabled ? "Mute heartbeat" : "Unmute heartbeat on raise"}
+            aria-label={soundEnabled ? "Mute heartbeat" : "Unmute heartbeat"}
+          >
+            {soundEnabled ? "🔊" : "🔇"}
+          </button>
         </section>
       )}
 
-      {phase !== "raised" && (
+      {phase !== "raised" && phase !== "raising" && (
         <svg className="ekg" viewBox="0 0 1400 120" preserveAspectRatio="none" aria-hidden>
-          {phase === "raising" ? (
-            <path className="beat" d="M0 80 H420 l20 -6 l14 6 H520 l12 22 l18 -96 l18 110 l14 -30 H700 l20 -8 l16 8 H900 l12 22 l18 -96 l18 110 l14 -30 H1400" />
-          ) : (
-            <path className="flat" d="M0 80 H1400" />
-          )}
+          <path className="flat" d="M0 80 H1400" />
         </svg>
       )}
 
@@ -336,25 +460,37 @@ export default function Necronet() {
           <div className="dx-actions">
             <div className="picked">{picked ? fmt(picked.ts) : "Pick a moment"}<small>{picked?.original}</small></div>
             <div style={{ display: "flex", gap: 8 }}>
-              <button className="ghost-btn" onClick={() => { setPhase("idle"); setProbe(null); }}>Cancel</button>
+              <button className="ghost-btn" onClick={() => { setPhaseAndRef("idle"); setProbe(null); }}>Cancel</button>
               <button className="btn-raise" disabled={!picked} onClick={() => picked && raise(picked)}>⚡ Raise it</button>
             </div>
           </div>
         </section>
       )}
 
-      {phase === "raising" && (
-        <div className="ritual">
-          <div className="ritual-inner">
-            <h2>It&apos;s alive…</h2>
-            <p>stitching {picked ? fmt(picked.ts) : ""} back together</p>
+      {(phase === "raising" || ritualFading) && (
+        <div className={`ritual${reducedMotion ? " ritual-reduced" : ""}${ritualFading ? " ritual-fade-out" : ""}`} aria-live="polite" aria-label="Raising">
+          {/* Full-width EKG SVG: flat → defibrillator spikes → heartbeat */}
+          <svg className="ritual-ekg" viewBox="0 0 1400 160" preserveAspectRatio="none" aria-hidden>
+            {/* segment 1: flatline */}
+            <path className="ekg-flat" d="M0 80 H480" />
+            {/* segment 2: defibrillator spikes */}
+            <path className="ekg-shock" d="M480 80 l18 -4 l10 4 H560 l16 36 l22 -130 l22 150 l18 -44 H660 l14 -4 l10 4 H730 l14 28 l18 -104 l18 118 l14 -34 H840" />
+            {/* segment 3: steady heartbeat */}
+            <path className="ekg-beat" d="M840 80 H920 l10 -6 l8 6 H980 l10 20 l14 -72 l14 84 l10 -26 H1050 H1120 l10 -6 l8 6 H1180 l10 20 l14 -72 l14 84 l10 -26 H1250 H1400" />
+          </svg>
+          <div className="ritual-text">
+            <div className="ritual-year">{raisingSnap?.ts.slice(0, 4) ?? ""}</div>
+            <div className="ritual-url">{raisingSnap?.original ?? ""}</div>
+            {ritualStatus && <div className="ritual-status">{ritualStatus}</div>}
           </div>
         </div>
       )}
 
       {flash > 0 && <div key={flash} className="flash" />}
 
-      {phase === "raised" && (
+      {/* Raised section: rendered as soon as 'raising' begins so the iframe loads behind the overlay.
+          The ritual overlay (z-40) covers it; the overlay's fade-out is the visual reveal. */}
+      {(phase === "raising" || phase === "raised" || ritualFading) && (
         <section className={`raised ${mode}`}>
           {mode === "original" ? (
             <iframe
@@ -362,6 +498,12 @@ export default function Necronet() {
               src={frameSrc}
               title="Raised page"
               sandbox="allow-scripts allow-popups allow-forms"
+              onLoad={() => {
+                if (phaseRef.current === "raising") {
+                  iframeLoadedRef.current = true;
+                  tryRevealRef.current?.();
+                }
+              }}
             />
           ) : (
             <iframe srcDoc={modernDoc || "<body style='background:#06080a'></body>"} title="Modern rebuild" sandbox="allow-scripts allow-popups" />

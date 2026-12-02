@@ -1,0 +1,230 @@
+[tool] Creating task list: Fix two problems in Necronet ritual: TS type error and ti...
+[tool] status: Completed
+[tool] Reading page.tsx:1, globals.css:1, design.md:1
+[tool] status: Completed
+Now I have everything I need. Let me work through both fixes.
+
+**Key observations:**
+
+1. **TS2367**: The background EKG SVG (the bottom `.ekg`) is rendered when `phase !== 'raised' && phase !== 'raising'` — so `phase` is `"idle" | "probing" | "diagnosed"` inside that block. The inner `phase === 'raising'` branch is unreachable. Fix: remove the conditional entirely and keep only the `.flat` path.
+
+2. **Timing**: `raise()` currently does `setTimeout(() => { setFrameSrc(...); setPhase("raised"); }, 1400)`. Need to: set `frameSrc` immediately (so the iframe starts loading behind the overlay), track `iframeLoaded` and `minTimeElapsed` refs, only clear the overlay when both are true (or 25s cap). Add status text and dark iframe bg. Scrubbing must not re-trigger the ritual.
+[tool] Completing #1, #2, #3
+[tool] status: Completed
+Now I'll make all the page.tsx changes. The plan:
+
+- **Fix 1**: Replace the conditional `.ekg` SVG content — remove the dead `phase === 'raising'` branch, keep only `<path className="flat" .../>`.
+- **Fix 2**: Refactor `raise()` to set `frameSrc` immediately and start a min-time timer, add `ritualDone` state to control overlay visibility, add `iframeLoaded` + `minTimeElapsed` refs with a 25s safety cap, add `ritualStatus` state for the status line, add `onLoad` to the raised iframe, make scrubber not re-trigger, add fade-out class, darken iframe background.
+[tool] Editing page.tsx
+[tool] status: Completed
+[tool] Completing #4
+[tool] status: Completed
+Now for the timing fix. The strategy:
+
+1. Add `ritualStatus` state for the status line text, and `ritualVisible` state to drive overlay visibility (lets us fade it out).
+2. Add refs `iframeLoaded`, `minTimeElapsed`, `ritualClearRef` (the function to try clearing).
+3. Rewrite `raise()`: set `frameSrc` immediately, set phase to `"raising"`, set up min-time timer (2.2s), status line timers (8s → "Still digging…", 13s → "The archive is slow tonight."), 25s cap. Only call `setPhase("raised")` when both conditions met.
+4. Add `onLoad` to the raised original iframe — but only when it arrived from `raise()`, not from scrubbing. The `phase === "raised"` iframe already exists; we need to handle `onLoad` while we're still in `raising` phase. The iframe is rendered during `phase === "raised"` section, but we need it to load while we show the ritual overlay.
+
+The cleanest approach: render the iframe in both phases — in `raising` phase it's hidden behind the overlay (which is `z-index: 40`), so the iframe loads in the background. Then `onLoad` fires and we can dismiss the overlay.
+
+Actually, looking at the current code: the `raised` section is only rendered when `phase === "raised"`. We need to start the iframe loading during `raising`. The simplest approach: render the iframe even during `raising` (it's behind the z-index 40 overlay anyway), and move `phase` to `"raised"` only after both conditions are met.
+
+Let me restructure: introduce a `ritualVisible` boolean state (starts true when raising begins, flips to false when done), and always render the raised section when `phase === "raised" || (phase === "raising" && frameSrc)`. The overlay is on top. When done, add a fade-out class to the overlay, then after the transition finishes we remove the overlay from DOM.
+
+Actually simpler: keep `phase === "raised"` as before, but render the iframe in the `raising` phase too (hidden by overlay). When both conditions are met, fade-out the overlay then flip to `raised`.
+
+Let me use a `ritualFading` state: overlay gets `.ritual-fade-out` class during fade, then after 600ms we set `phase("raised")`.
+[tool] Editing page.tsx
+[tool] status: Completed
+Now rewrite the `raise` callback to implement the new timing logic:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now update the ritual overlay to show the status line and fading class, and render the iframe during `raising` phase too:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now update the raised section to: render during `raising` phase too (iframe loads behind overlay), add `onLoad` handler, darken iframe background, and update the scrubber to not use `raise()`. The scrubber already sets `frameSrc` directly (not via `raise()`), so it won't re-trigger the ritual. We just need to make sure the raised section renders when `phase === "raising"` as well:
+[tool] Editing page.tsx
+[tool] status: Completed
+The `onLoad` handler has a duplication of the reveal logic. Let me extract it into a stable ref-based approach so the callback in `onLoad` can call `tryReveal`. The problem is `tryReveal` is defined inside `raise()` — it's not accessible from the `onLoad`. I need a stable ref for it:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now update `raise()` to store `tryReveal` in the ref, and simplify the `onLoad` handler:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now simplify the `onLoad` handler to use `tryRevealRef`:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now there's a subtle issue: `phase` is captured by closure in `onLoad` — it may be stale. Since the iframe key is `frameSrc` and `frameSrc` is set at the start of `raise()`, the iframe only re-mounts when `raise()` is called (or scrubber fires). For scrubbing, `phase` is `"raised"` so the `onLoad` guard `if (phase === "raising")` will correctly be false. But wait — React closures capture stale `phase`. Let me use `phaseRef` instead:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now I need to replace `setPhase` calls with `setPhaseAndRef` throughout the file — but only where they affect phase transitions. Actually, the simpler approach is to just replace the stale `phase` check in `onLoad` with the ref:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now I need to keep `phaseRef` in sync. The neatest way: replace all `setPhase(` calls with `setPhaseAndRef(`. Let me check how many there are:
+[tool] Searching for 'setPhase\(' in page.tsx
+[tool] status: Completed
+[tool] Searching for 'setPhase\(' in page.tsx
+[tool] status: Completed
+[tool] Reading page.tsx:216-275
+[tool] status: Completed
+[tool] Reading page.tsx:286-305
+[tool] status: Completed
+[tool] Searching for 'setPhase' in page.tsx
+[tool] status: Completed
+[tool] Reading page.tsx:211-215, page.tsx:327-336
+[tool] status: Completed
+I can see that there are `setPhase` calls in `summon`, `raise`, `back`, and the `tryReveal` closure inside `raise`. I need to replace all of them with `setPhaseAndRef` to keep the ref in sync. Let me do this systematically:
+[tool] Editing page.tsx
+[tool] status: Completed
+[tool] Editing page.tsx
+[tool] status: Completed
+[tool] Editing page.tsx
+[tool] status: Completed
+[tool] Editing page.tsx
+[tool] status: Completed
+Now fix the `back()` function and the diagnosed panel's Cancel button:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now fix the diagnosed panel's Cancel button which calls `setPhase("idle")` inline:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now `raise()` uses `setPhaseAndRef` but it references `setPhaseAndRef` which is defined after it in the component. Since `raise` is a `useCallback`, it captures `setPhaseAndRef` from closure. `setPhaseAndRef` is defined before `raise` in the file (line 41 vs the `raise` callback which comes later), so this is fine. But `raise` has `useCallback(... , [])` with an empty dep array — it references `setPhaseAndRef`. Since `setPhaseAndRef` itself has `useCallback(..., [])` with empty deps, it's stable and the empty dep array for `raise` is correct.
+
+Now let me add the CSS for the ritual fade-out and the status line. Also fix the iframe background:
+[tool] Editing globals.css
+[tool] status: Completed
+Now fix the iframe background from `#fff` to `var(--void)`:
+[tool] Editing globals.css
+[tool] status: Completed
+The `reveal` animation only plays when phase transitions to `"raised"`. But now the section renders during `raising` too (with `visibility: hidden`). The animation will fire again when `visibility` changes from hidden to visible — but actually `visibility` doesn't trigger CSS animations. The animation fires when the element first enters the DOM. Since the section now renders in `raising` phase, it'll be in the DOM the whole time and the `reveal` animation will play from the moment it's inserted. 
+
+The fix: only apply the `reveal` animation when actually transitioning to `raised`. I'll add a `ritual-hidden` class to the section during `raising`:
+[tool] Editing page.tsx
+[tool] status: Completed
+[tool] Editing globals.css
+[tool] status: Completed
+Wait — `visibility: hidden` will also hide the iframe from loading in some browsers. Actually no: `visibility: hidden` hides the element visually but it still participates in layout and the iframe still loads its src. This is the right choice. But the `reveal` animation with `animation: none` won't play. When phase changes from `raising` to `raised`, the class `raising-hidden` is removed — but since it's the same DOM element, the animation won't re-trigger unless we force it. 
+
+The cleanest approach: use `key` on the section to force remount when phase becomes `raised`. Or, keep rendering separate: render an `iframe`-only div during `raising` (no animations) and the full `.raised` section only when `phase === "raised"`. Let me do that — it's cleaner:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now remove the `raising-hidden` CSS class since we no longer use it:
+[tool] Editing globals.css
+[tool] status: Completed
+Wait — there's an important issue with the hidden iframe approach. When phase moves from `raising` to `raised`, the `raised` section renders a new `<iframe key={frameSrc}>`. Since `key={frameSrc}` and `frameSrc` hasn't changed, React will try to reuse the same DOM node... but it's a different component tree location (hidden iframe vs inside `.raised` section). The key will force a remount here since it's a different element in a different position. This means the iframe will reload the page, losing the already-loaded content.
+
+The fix: use the same `key` for both iframes (which React can't reuse across different positions), so we need a different key strategy. Instead, let me use a ref-based approach: keep a single iframe in the DOM throughout the whole raise → raised lifecycle, just move it from "hidden preloader" to "inside .raised section" — but React can't move DOM nodes between different places.
+
+The correct solution is to keep the section always rendered but suppress the animation. The animation only plays once when the element is first inserted. If we keep the section alive from `raising` through `raised`, the animation won't re-trigger when the class changes. I need to force the animation to replay when phase changes to `raised`. The standard CSS trick: remove and re-add the animation via a class, or use a state-driven `key` on the section.
+
+Actually the cleanest approach: the iframe is `key={frameSrc}`. When the hidden iframe is in the DOM during `raising` and then the visible iframe inside `.raised` is inserted with the same key on phase change — React sees two different elements with the same key (they're in different positions in the JSX tree), so it will mount a fresh iframe in the `.raised` section. The browser will re-request the URL.
+
+Let me think differently. The real issue is that we want the page to load in the background and not reload. The standard pattern for this is to keep one iframe in the DOM the whole time and just show/hide the overlay. I'll use a single containing `div` that's always present from `raising` through `raised`:
+[tool] Editing page.tsx
+[tool] status: Completed
+Wait, that's the same content — that replacement didn't change anything. Let me verify what the current state of the raised section looks like:
+[tool] Reading page.tsx:391-510
+[tool] status: Completed
+Good, I can see the full picture now. The two-iframe approach will cause a reload when transitioning from `raising` to `raised` because they have the same `key={frameSrc}` but are in different positions in the JSX tree (one is a bare `<iframe>`, the other is inside a `<section>`). React doesn't reconcile DOM nodes across different positions.
+
+The solution: use a single `<section className="raised">` that's always in the DOM from `raising` through `raised`, but set it to `visibility: hidden` and suppress the `reveal` animation while in `raising`. Then when phase becomes `raised`, remove the `visibility:hidden` suppression and trigger the reveal animation. We can do this by toggling an `animate` class:
+
+Actually the simplest approach: keep the section present, use `opacity: 0 / pointer-events: none` while raising (since the overlay covers it anyway), and use a CSS animation that's triggered by the removal of a class. The trick is using `animation-play-state` or animation name toggling.
+
+Even simpler: the section renders from the moment `raising` starts. The ritual overlay is z-index 40 over it. When the overlay fades out (`.ritual-fade-out` for 600ms), the section below becomes visible. No special animation needed on the section itself — the overlay's fade-out IS the reveal transition. We can just remove the `.reveal` animation from `.raised` entirely, or only add it when first entering raised.
+
+Let me reconsider: the `reveal` animation (`filter: saturate(0) brightness(0.3) blur(6px)`) plays when `.raised` enters the DOM. If the section is already in the DOM during `raising`, the animation has already finished by the time the overlay fades. The overlay fade-out itself provides the visual reveal. 
+
+So the approach: let the section render during `raising` with no special suppression, let the reveal animation play (it's just `1.1s` and plays silently behind the overlay), and when the overlay fades out at the end, the page is fully revealed cleanly. The only issue is that the reveal animation plays at a time when it's not visible, which is fine.
+
+The only thing left: when phase becomes `raised`, the section is already in the DOM, so the `reveal` animation won't re-fire. That's actually OK — we don't need it to, since the overlay fade-out provides the visual transition.
+
+Let me consolidate: replace the two separate raises with a single unified section:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now I need to check the closing of the section — the old code had two closing `</section>` tags (one was the previous `{phase === "raised"}` block). Let me read the current state around that area:
+[tool] Reading page.tsx:481-580
+[tool] status: Completed
+[tool] Reading page.tsx:581-630
+[tool] status: Completed
+The structure looks correct — one unified section. 
+
+Now there's one important issue: the scrubber calls `setFrameSrc(...)` directly — this changes the `iframe key={frameSrc}`, which remounts the iframe. That's intentional for scrubbing (load a new capture). But the `onLoad` will fire for the new iframe, and `phaseRef.current` will be `"raised"` at that point, so the guard `phaseRef.current === "raising"` will correctly skip the reveal logic. Good — scrubbing won't re-trigger the ritual.
+
+However, there's a subtle issue with the section rendering during `raising`: the HUD, drawers, and scrubber will be rendered but invisible (covered by the overlay). The HUD has `position: absolute; top: 14px` which means it's under the z-40 overlay. This is fine — no visual problem, and the elements won't be interactable through the overlay since the overlay has no `pointer-events: none` on the whole thing.
+
+Actually, looking at the ritual overlay CSS:
+```css
+.ritual { position: absolute; inset: 0; z-index: 40; ... }
+```
+No `pointer-events: none`, so clicks on the overlay won't pass through to the HUD. Good.
+
+One more thing: the `reveal` animation on `.raised` section. It currently plays when the section mounts. During `raising`, the section is behind the overlay — the animation plays silently. When the overlay fades out, the page appears without any reveal effect. This is acceptable (the overlay fade itself is the reveal), but we lose the original blur-unsaturate effect. Since the overlay fade-out takes 0.6s and the reveal was `1.1s`, it's fine — the overlay fade is the new reveal.
+
+Let me also reconsider: should we keep the `reveal` animation on `.raised`? Since the section now renders during `raising`, the animation will have finished before the overlay fades. So effectively `.raised` has no entry animation — the page just appears as the overlay fades. This is actually fine and arguably better (no double-transition).
+
+Now let me verify the `raise` useCallback deps. It uses `setPhaseAndRef`, `setRaisingSnap`, `setMode`, `setAutopsy`, `setErrors`, `setFlash`, `setRitualStatus`, `setRitualFading`, `setFrameSrc`. All React state setters are stable. The refs (`iframeLoadedRef`, `minTimeElapsedRef`, `ritualTimersRef`, `tryRevealRef`) are stable refs. So `[]` dep array is correct.
+
+Let me do a final read of the full page.tsx to verify correctness:
+[tool] Reading page.tsx:2-91, page.tsx:181-270, page.tsx:216-275
+[tool] status: Completed
+I see a problem! There's a duplicate `raise` callback — the old body of `raise()` appears twice. Let me look at the file around lines 212–280:
+[tool] Reading page.tsx:213-302
+[tool] status: Completed
+Good — `raise` is defined once and correctly. The second batch I saw in the read output was just the tool showing context from two separate `read` calls overlapping. The file looks correct.
+
+Now let me check the area around `byYear` — I noticed in the read that the `byYear` useMemo was missing from the output. Let me check lines 170–185:
+[tool] Reading page.tsx:159-183
+[tool] status: Completed
+Good. Now let me also check the scrubber section — the condition was `mode === "original" && byYear.size > 1 && current`. Since `current` is only set via `postMessage` from inside the raised page, it won't be set during `raising` phase. So the scrubber won't show during `raising`. Good.
+
+Also, the HUD and drawers will render during `raising` phase now (since the section renders). They'll be under the z-40 overlay so they won't be visible or interactive. This is acceptable. When `ritualFading` is true and phase is still `"raising"`, the overlay fades and the page is revealed with the HUD. When phase finally becomes `"raised"`, everything is as before.
+
+One concern: the `crypt` section renders when `phase === "idle" || phase === "probing" || phase === "diagnosed"`. It doesn't render during `raising` or `raised`. ✓
+
+Now let me look at the `summon` callback — it has `useCallback(async ..., [])`. It references `setPhaseAndRef` which is itself a `useCallback(..., [])`, so it's stable. The empty dep array is fine.
+
+Let me also check: does `raise` need `setPhaseAndRef` in its dep array? `setPhaseAndRef` is `useCallback(..., [])` so it's stable and including it would be harmless, but `[]` is correct.
+
+Now let me update the design.md Ritual note:
+[tool] Completing #5
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+Let me do a final sanity check on the TypeScript correctness — specifically verifying the TS2367 fix and that there are no other obvious type issues:
+[tool] Searching for 'ekg.*viewBox.*1400 120' in page.tsx
+[tool] status: Completed
+[tool] Reading page.tsx:411-415
+[tool] status: Completed
+The dead branch is gone. The `phase` inside this block can only be `"idle" | "probing" | "diagnosed"` — no `"raising"` comparison is made, so TS2367 is resolved.
+[tool] Searching for 'setPhase\(' in page.tsx
+[tool] status: Completed
+Only the internal implementation of `setPhaseAndRef` calls `setPhase` directly. All callers use `setPhaseAndRef`. ✓
+[tool] Searching for 'ritual-fade-out|ritual-status' in globals.css
+[tool] status: Completed
+[tool] Searching for 'raised iframe' in globals.css
+[tool] status: Completed
+All changes verified. Here's a summary of what was done:
+
+---
+
+**Fix 1 — TS2367 (dead branch)**
+
+Removed the unreachable `phase === "raising"` branch from the background `.ekg` SVG. That SVG only renders when `phase !== "raised" && phase !== "raising"`, so its inner type is `"idle" | "probing" | "diagnosed"` — a comparison with `"raising"` could never be true. The SVG now renders only the `.flat` path unconditionally.
+
+**Fix 2 — Ritual timing**
+
+The raise sequence now works like this:
+
+- `raise()` sets `frameSrc` and transitions to `"raising"` immediately, so the iframe starts loading behind the z-40 overlay.
+- `iframeLoadedRef`, `minTimeElapsedRef`, and `tryRevealRef` are shared refs. `phaseRef` mirrors the `phase` state so the `onLoad` closure reads the current phase without stale-capture issues.
+- The overlay stays up until both `iframeLoadedRef` and `minTimeElapsedRef` are true. The 2.2 s minimum timer sets `minTimeElapsedRef`; the iframe's `onLoad` sets `iframeLoadedRef`. Both call `tryReveal`, which checks both flags before acting.
+- If the page hasn't loaded by 8 s, "Still digging…" appears below the year. At 13 s it switches to "The archive is slow tonight." A 25 s safety cap calls `tryReveal` with both flags forced to true.
+- When conditions are met, the overlay gets `.ritual-fade-out` (opacity to 0 over 0.6 s, `pointer-events: none`), then `phase` becomes `"raised"`.
+- Scrubbing sets `frameSrc` directly — `phaseRef` is `"raised"` at that point, so `onLoad` on the scrubbed iframe is a no-op.
+- The iframe's `background` is now `var(--void)` (`#06080a`), so the reveal never flashes white.
+
+**design.md** — Ritual note updated to reflect the new timing contract, the two-condition gate, `tryRevealRef`/`phaseRef` mechanics, status lines, 25 s cap, and scrubber isolation.

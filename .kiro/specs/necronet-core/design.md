@@ -120,3 +120,35 @@ Pure, no network. `getRegistrableDomain` and `linkRank` are exported for testing
 5. CSS rewriting preserves quote style.
 6. Ruffle appears if and only if Flash is present.
 7. `normalizeUrl` accepts bare domains and rejects non-web schemes.
+
+## Ritual (task 8)
+
+The raise sequence lasts at least 2.2 s and at most 25 s. During `phase === "raising"` a full-screen `.ritual` overlay (z-index 40) covers everything. It has three parts:
+
+**EKG cinematic (`app/globals.css` + inline SVG in `page.tsx`)**
+A single `<svg class="ritual-ekg">` spans 100 % of the viewport width with three separate `<path>` elements, each drawn in by `stroke-dashoffset` animation:
+- `.ekg-flat` (0–0.35 s): a flat line from x=0 to x=480 in `--blood` red with a dashed stroke, suggesting the flatline state before intervention.
+- `.ekg-shock` (0.3–0.85 s): two tall defibrillator spikes drawn in `--life` green. The largest spike is timed to coincide with the existing `.flash` overlay (a `key`-incremented `<div>` that fires immediately when `raise()` is called).
+- `.ekg-beat` (0.85 s onward): two repeating heartbeat waveforms that scroll infinitely in `--life` green, fading in as the raised page appears behind.
+
+The year (`raisingSnap.ts.slice(0, 4)`) is displayed in Instrument Serif at `clamp(72px, 16vw, 160px)`, and the URL in JetBrains Mono beneath it. Both are absolutely centred, offset upward so the EKG line reads through the lower half of the screen. A `.ritual-status` line in `--dust` appears beneath the URL after the minimum time elapses: "Still digging…" at 8 s, then "The archive is slow tonight." at 13 s.
+
+**Timing and reveal**
+`raise()` starts the iframe loading immediately by setting `frameSrc` before any timers fire; the `<section class="raised">` renders behind the z-40 overlay from the moment `raising` begins. The overlay stays up until BOTH conditions are true:
+1. The iframe's `onLoad` has fired (`iframeLoadedRef`).
+2. At least 2.2 s has elapsed (`minTimeElapsedRef`, set by `setTimeout`).
+
+A `tryRevealRef` stores the reveal function so the timer callback and the `onLoad` handler share the same logic. `phaseRef` mirrors the `phase` state so the `onLoad` closure can read the current phase without stale-closure issues. When both conditions are met, the overlay gets the `.ritual-fade-out` class (CSS `opacity: 0` over 0.6 s, `pointer-events: none`), then `phase` moves to `"raised"`. A 25 s safety cap calls `tryReveal` unconditionally in case the archive never fires `onLoad`.
+
+Scrubbing via the time scrubber sets `frameSrc` directly without going through `raise()`, so it does not reset the refs or restart the timers; `phaseRef` is `"raised"` at that point, so the iframe `onLoad` guard is a no-op.
+
+The iframe background is `var(--void)` so the reveal never flashes white.
+
+**Heartbeat sound (8.2)**
+An optional `soundEnabled` boolean (default `false`, persisted as `necronet:sound` in `localStorage` with `try/catch`) controls a Web Audio synthesis triggered by a `useEffect` on `phase`. When `phase` becomes `"raising"` and sound is on, `playHeartbeat()` creates a fresh `AudioContext`, then schedules four `OscillatorNode + GainNode` thumps at 60→30 Hz with a sharp attack and exponential decay — two for the shock spikes (t=0.05 s, t=0.27 s) and two for the settled beat (t=0.9 s, t=1.12 s). A 🔇/🔊 button positioned `position: absolute; bottom: 24px; right: 24px` inside the `.crypt` section toggles the state.
+
+**Reduced-motion**
+`window.matchMedia("(prefers-reduced-motion: reduce)")` is read on mount and kept in a `reducedMotion` state that updates via a `change` listener. When true: the `.ritual-reduced` class is added to the overlay (CSS sets `animation: none` and `stroke-dashoffset: 0` on all three path segments, so the full trace is visible immediately as a static image), and `playHeartbeat()` is not called. The global `prefers-reduced-motion` rule in `globals.css` already collapses all other animation durations to `0.01ms`.
+
+**Deep-link boot**
+The existing `useEffect` on mount calls `raise({ ts, original: url, length: 0 })` for `/?url=…&ts=…` links. Because `raise()` now sets `raisingSnap` before transitioning to `"raising"`, the ritual overlay has the correct year and URL even on a cold load from a shared link.
