@@ -20,9 +20,9 @@
 
 - [x] 4. Stage UI: crypt, diagnosis + year timeline, ritual, raised view, HUD, Autopsy and Graveyard drawers, time scrubber
 
-- [ ] 5. MIDI resurrection
-  - [ ] 5.1 Play `<bgsound>` and `.mid` embeds with a soundfont MIDI player, behind a "▶ Play soundtrack" control (browsers block autoplay)
-  - [ ] 5.2 Count MIDI as "restored" in the Autopsy once playable, plus a property test
+- [x] 5. MIDI resurrection
+  - [x] 5.1 Play `<bgsound>` and `.mid` embeds with a soundfont MIDI player, behind a "▶ Play soundtrack" control (browsers block autoplay)
+  - [x] 5.2 Count MIDI as "restored" in the Autopsy once playable, plus a property test
 
 - [x] 6. Shareable resurrections
   - [x] 6.1 Deep links: `/?url=…&ts=…` opens straight into the raised view

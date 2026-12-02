@@ -16,6 +16,7 @@ export type Autopsy = {
   blinkTags: number;
   marquees: number;
   midi: number;
+  midiRestored: number;
   applets: number;
   formsDisabled: number;
   cssUrls: number;
@@ -34,6 +35,7 @@ export function emptyAutopsy(charset = "utf-8"): Autopsy {
     blinkTags: 0,
     marquees: 0,
     midi: 0,
+    midiRestored: 0,
     applets: 0,
     formsDisabled: 0,
     cssUrls: 0,
@@ -117,6 +119,60 @@ function ruffleScripts(): string {
 export type Resurrection = { html: string; autopsy: Autopsy };
 
 const SWF = /\.swf(\?|#|$)/i;
+export const MIDI_REGEX = /\.midi?(\?|#|$)/i;
+
+const MIDI_LIB = "https://cdn.jsdelivr.net/combine/npm/tone@14.7.58,npm/@magenta/music@1.23.1/es6/core.js,npm/focus-visible@5,npm/html-midi-player@1.5.0";
+const MIDI_SOUNDFONT = "https://storage.googleapis.com/magentadata/js/soundfonts/sgm_plus";
+
+/** Injects an inline 'Play the soundtrack' pill control. Loads html-midi-player lazily on first click. */
+function midiPlayerScript(midiUrls: string[], year: string): string {
+  // Serialise the array safely into a JS literal
+  const urlsJson = JSON.stringify(midiUrls).replace(/</g, "\\u003c");
+  const yearLabel = year ? ` (${year})` : "";
+  return `<script data-necronet-midi>(function(){
+var URLS=${urlsJson};
+var lib="${MIDI_LIB}";
+var sf="${MIDI_SOUNDFONT}";
+var loaded=false,player=null,playing=false;
+var btn=document.createElement("button");
+btn.setAttribute("data-necronet-midi-btn","");
+btn.textContent="\\u25B6 Play the soundtrack${yearLabel}";
+btn.style.cssText="position:fixed;bottom:18px;left:18px;z-index:9999;padding:7px 14px;background:#0b0e0c;border:1px solid #4ade80;border-radius:999px;color:#4ade80;font:12px/1 'JetBrains Mono',monospace;cursor:pointer;opacity:0.92";
+document.body.appendChild(btn);
+function fail(){btn.disabled=false;btn.style.animation="";btn.textContent="\\u26B0 Soundtrack could not be raised";btn.style.borderColor="#ff5a4e";btn.style.color="#ff5a4e";}
+function startPlayer(){
+  player=document.createElement("midi-player");
+  player.setAttribute("src",URLS[0]);
+  player.setAttribute("sound-font",sf);
+  player.style.display="none";
+  document.body.appendChild(player);
+  player.addEventListener("load",function(){player.start();playing=true;btn.disabled=false;btn.style.animation="";btn.textContent="\\u23F9 Stop soundtrack${yearLabel}";});
+  player.addEventListener("error",function(){fail();});
+}
+btn.addEventListener("click",function(){
+  if(!loaded){
+    loaded=true;
+    btn.disabled=true;
+    btn.textContent="\\u29D7 Summoning the soundtrack\\u2026";
+    btn.style.animation="__nm_pulse 1.2s ease-in-out infinite";
+    var style=document.createElement("style");
+    style.textContent="@keyframes __nm_pulse{0%,100%{opacity:0.92}50%{opacity:0.4}}";
+    document.head.appendChild(style);
+    var timer=setTimeout(function(){fail();},30000);
+    var s=document.createElement("script");
+    s.src=lib;
+    s.onload=function(){clearTimeout(timer);startPlayer();};
+    s.onerror=function(){clearTimeout(timer);fail();};
+    document.head.appendChild(s);
+    return;
+  }
+  if(player){
+    if(playing){player.stop();playing=false;btn.textContent="\\u25B6 Play the soundtrack${yearLabel}";}
+    else{player.start();playing=true;btn.textContent="\\u23F9 Stop soundtrack${yearLabel}";}
+  }
+});
+})();</script>`;
+}
 
 /** Absolute URLs of every Flash movie a raw archived page asks for. */
 export function findFlashUrls(html: string, base: string): string[] {
@@ -181,11 +237,45 @@ export function resurrectHtml(
   });
   $("audio[src], video[src], source[src]").each((_, n) => toAsset($(n), "src"));
 
-  // Sound: <bgsound> and MIDI embeds. Browsers can't play MIDI natively; we keep the reference and count it.
+  // Sound: <bgsound> and MIDI embeds.
+  // Collect asset URLs, remove/neutralise the original tags (browsers can't play MIDI natively),
+  // then inject a 'Play soundtrack' control if any MIDI was found.
+  const midiUrlsRaw: string[] = [];
   $("bgsound[src]").each((_, n) => {
-    toAsset($(n), "src");
-    autopsy.midi++;
+    const el = $(n);
+    const abs = resolveRef(el.attr("src"), base);
+    if (abs && MIDI_REGEX.test(abs)) {
+      midiUrlsRaw.push(assetPath(ts, abs));
+      autopsy.midi++;
+    }
+    // <bgsound> is always removed — no browser supports it and it autoplays without consent.
+    el.remove();
   });
+  $("embed[src]").each((_, n) => {
+    const el = $(n);
+    const src = el.attr("src") ?? "";
+    if (MIDI_REGEX.test(src)) {
+      const abs = resolveRef(src, base);
+      if (abs) midiUrlsRaw.push(assetPath(ts, abs));
+      autopsy.midi++;
+      el.remove();
+    }
+  });
+  $("object[data]").each((_, n) => {
+    const el = $(n);
+    const data = el.attr("data") ?? "";
+    if (MIDI_REGEX.test(data)) {
+      const abs = resolveRef(data, base);
+      if (abs) midiUrlsRaw.push(assetPath(ts, abs));
+      autopsy.midi++;
+      el.remove();
+    }
+  });
+  // Deduplicate while preserving order
+  const midiUrlList = [...new Set(midiUrlsRaw)];
+  if (midiUrlList.length > 0) {
+    autopsy.midiRestored = 1;
+  }
 
   // Flash the archive never kept: swap the whole plugin block for a plaque before Ruffle chokes on an error page.
   const lost = opts.lostFlash;
@@ -220,7 +310,6 @@ export function resurrectHtml(
     const el = $(n);
     const src = el.attr("src") ?? "";
     if (/\.swf(\?|$)/i.test(src)) autopsy.flash++;
-    if (/\.midi?(\?|$)/i.test(src)) autopsy.midi++;
     toAsset(el, "src");
   });
   $("object[data]").each((_, n) => {
@@ -281,6 +370,15 @@ export function resurrectHtml(
   const head = $("head");
   if (head.length) head.prepend(inject);
   else $.root().prepend(inject);
+
+  // MIDI player control: injected at end of body so the button renders after the page content.
+  if (midiUrlList.length > 0) {
+    const year = ts.slice(0, 4);
+    const midiInject = midiPlayerScript(midiUrlList, year);
+    const body = $("body");
+    if (body.length) body.append(midiInject);
+    else $.root().append(midiInject);
+  }
 
   return { html: $.html(), autopsy };
 }

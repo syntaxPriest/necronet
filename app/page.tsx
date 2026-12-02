@@ -553,6 +553,7 @@ export default function Necronet() {
                 <Organ label="<blink> tags re-blinking" v={autopsy.blinkTags} />
                 <Organ label="<marquee> tags" v={autopsy.marquees} />
                 <Organ label="MIDI soundtracks found" v={autopsy.midi} warn />
+                <Organ label="MIDI soundtracks playable again" v={autopsy.midiRestored ?? 0} good />
                 <Organ label="Java applets (unrecoverable)" v={autopsy.applets} warn />
                 <Organ label="Forms disabled (server is gone)" v={autopsy.formsDisabled} warn />
                 <div className="organ"><span>Text encoding</span><b>{autopsy.charset}</b></div>

@@ -172,3 +172,16 @@ The caches are module-level globals, so they live for the life of a single serve
 `withRetry(fn)` wraps any `() => Promise<T>`. If the promise rejects with a retryable error, or resolves to a `Response` whose status is retryable, it waits a jittered delay (uniform 300–900 ms) and calls `fn` once more. No further retries are attempted.
 
 `listSnapshots`, `fetchCapture`, and `nearestGoodCapture` all pass their inner `timedFetch` call through `withRetry`. `checkVitals` is deliberately excluded — it checks the live web and a 429 from the target site is meaningful, not a transient archive fault.
+
+## MIDI resurrection (task 5)
+
+Old pages used `<bgsound src="x.mid">`, `<embed src="x.mid">`, and `<object data="x.mid">` to auto-play MIDI. No modern browser supports native MIDI playback, so `resurrectHtml` does the following:
+
+1. **Collect** the MIDI asset URLs (already rewritten to `/api/asset?…` by the standard attribute rewriting step).
+2. **Neutralise** the original elements: `<bgsound>` is removed entirely; `<embed>` and `<object>` whose `src`/`data` point to a `.mid`/`.midi` file are removed before the standard Flash/plugin loop runs (so they are never double-counted).
+3. **Inject** a fixed "▶ Play the soundtrack (YYYY)" pill control at the end of `<body>`. The script tag for `html-midi-player` (loaded from jsDelivr as a pinned combined bundle with Tone.js and Magenta) is added lazily — only on the first click — to avoid loading ~3 MB on every raised page. On load it creates a `<midi-player>` element with the first MIDI URL and the `sgm_plus` soundfont, then starts it. Further clicks toggle play/stop. If the script fails to load, the button label changes to "☠ Soundtrack could not be raised".
+4. **Asset route**: `/api/asset` now fixes the content-type for `.mid`/`.midi` files that Wayback serves as `application/octet-stream`, returning `audio/midi` instead (same pattern as the existing SWF fix).
+5. **Autopsy**: `autopsy.midi` counts every MIDI tag found; `autopsy.midiRestored` is set to 1 when at least one MIDI URL was collected and the player control injected. The Autopsy drawer shows both rows.
+
+**CDN pin:** `https://cdn.jsdelivr.net/combine/npm/tone@14.7.58,npm/@magenta/music@1.23.1/es6/core.js,npm/focus-visible@5,npm/html-midi-player@1.5.0`
+**Soundfont:** `https://storage.googleapis.com/magentadata/js/soundfonts/sgm_plus`

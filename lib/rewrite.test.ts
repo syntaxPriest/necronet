@@ -144,3 +144,55 @@ test("only FWS/CWS/ZWS bytes count as Flash", () => {
   assert.equal(isSwf(new TextEncoder().encode("<!DOCTYPE html>")), false);
   assert.equal(isSwf(new Uint8Array()), false);
 });
+
+test("a page with <bgsound> gets the MIDI player control, bgsound is removed, and midiRestored is 1", () => {
+  const { html, autopsy } = resurrectHtml(
+    `<html><head></head><body><bgsound src="song.mid" loop="-1"><p>Welcome</p></body></html>`,
+    { base: BASE, ts: TS },
+  );
+  // bgsound tag must be gone
+  assert.doesNotMatch(html, /<bgsound/i);
+  // player button script injected
+  assert.match(html, /data-necronet-midi/);
+  assert.match(html, /Play the soundtrack/);
+  assert.match(html, /Summoning the soundtrack/);
+  // counts
+  assert.equal(autopsy.midi, 1);
+  assert.equal(autopsy.midiRestored, 1);
+});
+
+test("a page without MIDI gets no player script or control", () => {
+  const { html, autopsy } = resurrectHtml(
+    `<html><head></head><body><p>No music here.</p></body></html>`,
+    { base: BASE, ts: TS },
+  );
+  assert.doesNotMatch(html, /data-necronet-midi/);
+  assert.doesNotMatch(html, /Play the soundtrack/);
+  assert.equal(autopsy.midi, 0);
+  assert.equal(autopsy.midiRestored, 0);
+});
+
+test("property: midiRestored never exceeds the number of MIDI tags", () => {
+  fc.assert(
+    fc.property(
+      fc.array(fc.constantFrom("bgsound", "embed", "object"), { minLength: 0, maxLength: 8 }),
+      (tagTypes) => {
+        const tags = tagTypes
+          .map((t) => {
+            if (t === "bgsound") return `<bgsound src="music.mid">`;
+            if (t === "embed") return `<embed src="music.mid">`;
+            return `<object data="music.mid"></object>`;
+          })
+          .join("\n");
+        const { autopsy } = resurrectHtml(`<html><head></head><body>${tags}</body></html>`, {
+          base: BASE,
+          ts: TS,
+        });
+        assert.ok(
+          autopsy.midiRestored <= autopsy.midi,
+          `midiRestored (${autopsy.midiRestored}) > midi (${autopsy.midi})`,
+        );
+      },
+    ),
+  );
+});

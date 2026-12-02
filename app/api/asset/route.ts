@@ -20,6 +20,10 @@ export async function GET(req: Request) {
       if (!isSwf(new Uint8Array(cap.body.slice(0, 3)))) return new Response("Lost to time", { status: 404 });
       contentType = "application/x-shockwave-flash";
     }
+    // Wayback often serves MIDI files as octet-stream; html-midi-player needs audio/midi.
+    if (/\.midi?(\?|$)/i.test(cap.original) && /octet-stream/i.test(contentType)) {
+      contentType = "audio/midi";
+    }
 
     const headers = {
       "content-type": contentType,

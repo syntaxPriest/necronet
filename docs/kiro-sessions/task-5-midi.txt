@@ -1,0 +1,130 @@
+[tool] Creating task list: Implement MIDI resurrection (task 5, 5.1, 5.2) in Necronet
+[tool] status: Completed
+[tool] Reading rewrite.ts:1, rewrite.test.ts:1, route.ts:1, page.tsx:1
+[tool] status: Completed
+Now let me read the spec and tasks files:
+[tool] Reading listing necronet-core, tasks.md:1
+[tool] status: Completed
+[tool] Reading design.md:1
+[tool] status: Completed
+Now I have all the context I need. Let me implement everything.
+[tool] Completing #1
+[tool] status: Completed
+Now let me implement all the changes. Starting with `lib/rewrite.ts` — I need to:
+1. Add `midiRestored` to `Autopsy` type and `emptyAutopsy`
+2. Rework the MIDI section in `resurrectHtml` to collect URLs, remove/neutralise tags, inject the player
+3. Add `midiScripts()` helper similar to `ruffleScripts()`
+[tool] Editing rewrite.ts
+[tool] status: Completed
+Now add `MIDI_REGEX` constant and `midiScripts` helper, and update the MIDI section. First add the constant and helper after the `SWF` constant:
+[tool] Editing rewrite.ts
+[tool] status: Completed
+Now replace the MIDI counting section in `resurrectHtml`. The current code counts `bgsound[src]` and `embed[src]` ending in `.midi?` but doesn't neutralise them or inject a player. I need to:
+1. Collect the asset URLs
+2. Remove `bgsound` tags
+3. Neutralise `embed`/`object` MIDI (remove their `src`/`data` attr or remove them)
+4. Inject the player if any were found
+[tool] Editing rewrite.ts
+[tool] status: Completed
+Now I need to fix the embed/object MIDI counting that happens later in the file (the existing code that counted `embed[src]` with `.midi?` extension). Those are now handled above and removed, so the later embed loop should no longer double-count them. Let me check the current state of the embed/object section:
+[tool] Reading rewrite.ts:186-265
+[tool] status: Completed
+[tool] Reading rewrite.ts:266-365
+[tool] status: Completed
+I see the problem: the later "Flash and other plugins" section still has `if (/\.midi?(\?|$)/i.test(src)) autopsy.midi++;` for embed. Since I removed MIDI embeds earlier, those selectors won't match them anymore (the elements are gone). But I should still remove the stale MIDI counting line from the embed loop to keep the code clean and correct. Also I need to fix the `midiUrls` typing — `new Set<string>(...)` takes an iterable, not a plain array assigned like that. Let me also fix the injection at the bottom.
+[tool] Editing rewrite.ts
+[tool] status: Completed
+Now fix the `midiUrls` typing issue (you can't assign a `Set` to a `string[]` type) and fix the inject line to include MIDI player:
+[tool] Editing rewrite.ts
+[tool] status: Completed
+Now update the inject line at the bottom of `resurrectHtml` to include the MIDI player script:
+[tool] Reading rewrite.ts:366-380
+[tool] status: Completed
+[tool] Reading rewrite.ts:356-370
+[tool] status: Completed
+The MIDI player script needs to be injected into `<body>` (not `<head>`) because it creates DOM elements. The runtime/ruffle scripts go into `<head>`. I'll inject the MIDI player script into `<body>`:
+[tool] Editing rewrite.ts
+[tool] status: Completed
+[tool] Completing #2, #4
+[tool] status: Completed
+Now fix the asset route for MIDI content-type:
+[tool] Editing route.ts
+[tool] status: Completed
+[tool] Completing #3
+[tool] status: Completed
+Now update `app/page.tsx` — the Autopsy drawer row:
+[tool] Editing page.tsx
+[tool] status: Completed
+[tool] Completing #5
+[tool] status: Completed
+Now write the three tests in `lib/rewrite.test.ts`:
+[tool] Editing rewrite.test.ts
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+Now mark tasks in `tasks.md` and add a note to `design.md`:
+[tool] Editing tasks.md
+[tool] status: Completed
+Now add the MIDI note to `design.md`. I'll append it after the Resilience section:
+[tool] Reading design.md:156-175
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+Now do a final sanity check on the TypeScript — make sure the `midiPlayerScript` function doesn't have any TS issues and the new MIDI section in `resurrectHtml` is structurally correct:
+[tool] Reading rewrite.ts:121-230
+[tool] status: Completed
+[tool] Reading rewrite.ts:231-290
+[tool] status: Completed
+There's one subtle issue: the `embed[src]` MIDI handler uses `MIDI_REGEX.test(src)` where `src` is the raw attribute value (not yet the absolute URL). The regex tests the path suffix, which works since `src` ends in `.mid` or `.midi`. But the `resolveRef` call needs the raw `src` (before any proxy rewriting). The MIDI handler runs before the standard `embed[src]` loop, so the raw value is still there — that's correct.
+
+However, there's one more thing to check: the `MIDI_REGEX` is applied against `src` (the raw attribute value), but I should make sure it works for both relative paths like `song.mid` and already-proxied paths. Looking at the code flow: by the time we reach the MIDI section, the embed's `src` attribute has NOT been rewritten yet (image/link rewriting happens above, but `embed[src]` is NOT rewritten by any earlier step). The `bgsound` case correctly gets `resolveRef(el.attr("src"), base)` for the absolute URL, then checks `MIDI_REGEX.test(abs)`. That's right.
+
+For the `embed[src]` case, `MIDI_REGEX.test(src)` where `src` is the raw attribute (e.g., `music.mid`, `../sounds/song.midi`, etc.) — this is fine since the regex only checks the extension.
+
+One minor issue: in the `bgsound` handler, after `el.remove()` is called, the `else if (abs)` branch reattaches the src but then removes it anyway. The `el.remove()` is unconditional — `bgsound` is always removed regardless. The `else if` branch was setting the attr before removal, which is a no-op. Let me clean that up:
+[tool] Editing rewrite.ts
+[tool] status: Completed
+Now let me verify the test file looks correct:
+[tool] Reading rewrite.test.ts:161-220
+[tool] status: Completed
+Good. Let me check the first MIDI test too:
+[tool] Reading rewrite.test.ts:135-159
+[tool] status: Completed
+All three tests look good. Now let me check one potential TypeScript concern: in the `midiPlayerScript`, the template literal contains `${yearLabel}` inside a JS string — specifically in the `btn.textContent` assignments. Since `yearLabel` is a TypeScript variable evaluated at build time and its value is inserted into the string, this is fine. The escaping of `\u25B6` etc. inside the template literal is correct (the `\\u25B6` becomes `\u25B6` in the output string, which the browser JS engine then interprets as the unicode character).
+
+Let me also check that the `MIDI_REGEX` correctly handles URLs from `resolveRef` (for the bgsound case, the absolute URL will be like `http://www.geocities.com/.../song.mid`):
+[tool] Searching for 'MIDI_REGEX' in rewrite.ts
+[tool] status: Completed
+The regex `/\.midi?(\?|#|$)/i` correctly matches:
+- `song.mid` → `.mid$` ✓
+- `http://example.com/song.mid` → `.mid$` ✓
+- `music.midi?ver=1` → `.midi?` ✓
+- `page.html` → no match ✓
+
+One last check — make sure `app/page.tsx` doesn't have a TypeScript issue from using `autopsy.midiRestored` (since the `Autopsy` type has been updated). The `?? 0` fallback I added is defensive and not needed since the new type always has it, but it doesn't hurt:
+[tool] Searching for 'midiRestored' in page.tsx
+[tool] status: Completed
+Good. Let me do a final review of the full MIDI section in `rewrite.ts` to make sure the structure is clean:
+[tool] Reading rewrite.ts:366-425
+[tool] status: Completed
+Everything looks correct. Let me mark the final task done:
+[tool] Completing #7
+[tool] status: Completed
+[tool] Goal complete
+[tool] status: Completed
+Here's what was done:
+
+**5.1 — Player injection (`lib/rewrite.ts`)**
+- `bgsound[src]`, `embed[src]`, and `object[data]` tags pointing to `.mid`/`.midi` files are now collected into a URL list and removed from the DOM. The standard Flash/plugin loop runs afterwards and only sees non-MIDI embeds.
+- A `midiPlayerScript()` helper generates a fixed pill button ("▶ Play the soundtrack (1999)") injected at end of `<body>`. On first click it lazily appends the pinned jsDelivr combined bundle (`html-midi-player@1.5.0` + Tone + Magenta), creates a hidden `<midi-player>` with the first MIDI URL and the `sgm_plus` soundfont, and starts it on load. Further clicks toggle play/stop. Load failure → "☠ Soundtrack could not be raised".
+
+**Asset route (`app/api/asset/route.ts`)**
+- Added the same content-type fix as SWF: Wayback's `application/octet-stream` on `.mid`/`.midi` files becomes `audio/midi`.
+
+**5.2 — Autopsy (`lib/rewrite.ts`, `app/page.tsx`)**
+- `Autopsy` type gains `midiRestored: number`, initialised to `0` in `emptyAutopsy`.
+- `midiRestored` is set to `1` when at least one MIDI URL was collected.
+- Drawer shows both "MIDI soundtracks found" (warn) and "MIDI soundtracks playable again" (good).
+
+**Tests (`lib/rewrite.test.ts`)**
+Three new tests: `<bgsound>` page gets the player and bgsound removed; plain page gets nothing; property test confirms `midiRestored ≤ midi` for any tag combination.
