@@ -1,0 +1,95 @@
+[tool] Creating task list: Fix extractLinks in lib/heal.ts to use registrable domain...
+[tool] status: Completed
+[tool] Reading heal.ts:1, heal.test.ts:1
+[tool] status: Completed
+[tool] Finding /Users/MAC/necronet/.kiro/**/*.md
+[tool] status: Completed
+[tool] Reading requirements.md:1, design.md:1
+[tool] status: Completed
+Good — I have a full picture of the codebase. Now let me plan the implementation carefully before writing anything.
+
+**Plan:**
+1. Add `getRegistrableDomain(hostname)` — takes last two labels, or last three when the second-to-last is a known SLD suffix and the TLD is 2 letters.
+2. Add `linkRank(el, $)` — returns 0 (citation/content), 1 (default), or 2 (nav/lang/hreflang). Uses the ancestor check and hreflang attribute.
+3. Update `extractLinks` to: collect all candidates with their rank and document index, sort by rank then index, then apply the cap.
+4. Update same-site check to use registrable domain instead of stripped hostname.
+[tool] Completing #1
+[tool] status: Completed
+Now I'll write the updated `lib/heal.ts`:
+[tool] Creating heal.ts
+[tool] status: Completed
+[tool] Completing #2, #3, #4
+[tool] status: Completed
+Now write the new test file. I'll keep all the existing tests and append the new ones for the four specified behaviours:
+[tool] Creating heal.test.ts
+[tool] status: Completed
+[tool] Completing #5
+[tool] status: Completed
+Now update the requirements and design docs:
+[tool] Editing requirements.md
+[tool] status: Completed
+Now update the design.md link-rot healer section — specifically the description of `extractLinks` in step 2 and the public API section:
+[tool] Editing design.md
+[tool] status: Completed
+Now update the public API section in design.md to reflect the new exports:
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+Let me do a quick sanity-check on the final files to confirm the archive-host check in heal.ts is correct (I used both `linkRegistrable` and `new URL(resolved).hostname` — let me verify that's not broken for subdomains of archive hosts):
+[tool] Reading heal.ts:141-170
+[tool] status: Completed
+[tool] Reading heal.ts:191-240
+[tool] status: Completed
+I see a redundancy in the archive host check — I'm calling `new URL(resolved).hostname` after already having the hostname available from `u.hostname`. Let me simplify that and also note that `ARCHIVE_HOSTS` contains full hostnames (like `web.archive.org`), not registrable domains, so the `linkRegistrable` check would match `archive.org` (registrable = `archive.org`) but miss `web.archive.org` (registrable = `archive.org` too — actually that would work). Let me think this through carefully.
+
+- `web.archive.org` → `getRegistrableDomain` → `archive.org` — but `ARCHIVE_HOSTS.has("archive.org")` is true. ✓
+- `archive.today` → registrable = `archive.today` — `ARCHIVE_HOSTS.has("archive.today")` is true. ✓
+- `archive.ph` → registrable = `archive.ph` — true. ✓
+
+Actually the `linkRegistrable` check is sufficient. The `new URL(resolved).hostname` call is redundant. Let me clean it up:
+[tool] Editing heal.ts
+[tool] status: Completed
+Actually, since `resolved` was just built from `u` (which we still have), the second `new URL(resolved)` parse is wasteful. The hostname is already `u.hostname`. Let me fix this properly by keeping `u.hostname` in scope:
+[tool] Reading heal.ts:197-221
+[tool] status: Completed
+[tool] Editing heal.ts
+[tool] status: Completed
+Now let me do a final read of the complete heal.ts to confirm it's clean:
+[tool] Reading heal.ts:1
+[tool] status: Completed
+Clean. Let me also quickly verify the `net` case in `COMMON_SLD_SUFFIXES` — `net` is listed, so `example.net.au` would use three-label rule, giving `net.au` as the sld+tld pair... wait, let me re-read the logic. For `example.net.au`: labels = `["example", "net", "au"]`, tld = `"au"` (2 chars ✓), sld = `"net"` — but `net` IS in `COMMON_SLD_SUFFIXES`, so result = `labels.slice(-3)` = `example.net.au`. That's the right behaviour for `.net.au` domains. The test I wrote says `net.au` and notes `net` is not in the set — but I should fix that test since `net` IS in the set.
+[tool] Reading heal.test.ts:286-295
+[tool] status: Completed
+[tool] Searching for 'net\.au' in heal.test.ts
+[tool] status: Completed
+The comment and assertion are wrong — `net` IS in `COMMON_SLD_SUFFIXES`, so `example.net.au` → `example.net.au` (three-label). Fix the test:
+[tool] Editing heal.test.ts
+[tool] status: Completed
+Now let me also verify the requirements.md update looks right:
+[tool] Searching for 'registrable domain' in requirements.md
+[tool] status: Completed
+[tool] Searching for 'registrable domain' in design.md
+[tool] status: Completed
+Everything is consistent. Here's what was done:
+
+---
+
+## Summary
+
+**`lib/heal.ts`** — three changes:
+
+1. **`getRegistrableDomain(hostname)`** (new, exported). Returns the last two hostname labels, or the last three when the second-to-last label is in `{co, com, org, net, ac, gov, edu, ne}` and the TLD is exactly 2 letters. No dependencies beyond the standard library. `en.wikipedia.org` → `wikipedia.org`; `www.example.co.uk` → `example.co.uk`; `sub.example.com.ng` → `example.com.ng`.
+
+2. **`linkRank(el, $)`** (new, exported). Returns `0` for links inside citation/content containers (`cite`, `.reference`, `.references`, `.reflist`, `article`, `main`, `[role=main]`, `#content`, `#mw-content-text`, `.post`, `.entry-content`), `2` for nav/language containers (`nav`, `header`, `footer`, `aside`, `hreflang` attribute, `.interlanguage-link`, `#p-lang`), and `1` for everything else. High priority wins when both signals appear on the ancestor chain (a `<cite>` inside a `<nav>` is still rank 0).
+
+3. **`extractLinks`** updated: same-site check now uses `getRegistrableDomain` instead of `stripWww`; the loop collects all candidates with their rank and document index, sorts by rank then index, then slices to `cap`. The old `stripWww` helper was removed.
+
+**`lib/heal.test.ts`** — all 40 original tests are preserved. Added:
+- 15 tests for `getRegistrableDomain` covering two-label, subdomain, `.co.uk`, `.com.ng`, `.ac.uk`, `.gov.uk`, `.net.au`, single label, uppercase, and a property test.
+- 13 tests for `linkRank` covering every high- and low-priority container, hreflang, and the cite-inside-nav precedence case.
+- 7 integration tests for `extractLinks` covering language-subdomain filtering, the Wikipedia-like scenario, `.co.uk`/`.com.ng` same-site filtering, ranking order (nav-first doc order, citation wins), hreflang cap exclusion, rank-fills-cap, and two property tests.
+
+**`.kiro/specs/necronet-core/requirements.md`** — Requirement 8 AC 1 updated with the registrable-domain rule, the three-label SLD heuristic, and the ranking rule.
+
+**`.kiro/specs/necronet-core/design.md`** — step 2 of the data flow rewritten to describe the registrable-domain rule and the three-band ranking; the public API box updated to show `getRegistrableDomain` and `linkRank`.

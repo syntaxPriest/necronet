@@ -28,10 +28,10 @@
   - [x] 6.1 Deep links: `/?url=…&ts=…` opens straight into the raised view
   - [x] 6.2 "Copy resurrection link" in the HUD
 
-- [ ] 7. Link-rot healer (impact feature)
-  - [ ] 7.1 `/heal`: paste a live page URL; list its outbound links that are dead (reuse `checkVitals`)
-  - [ ] 7.2 For each dead link, offer the Necronet resurrection link and a closest-capture date
-  - [ ] 7.3 Export the replacements as CSV / Markdown
+- [x] 7. Link-rot healer (impact feature)
+  - [x] 7.1 `/heal`: paste a live page URL; list its outbound links that are dead (reuse `checkVitals`)
+  - [x] 7.2 For each dead link, offer the Necronet resurrection link and a closest-capture date
+  - [x] 7.3 Export the replacements as CSV / Markdown
 
 - [ ] 8. Ritual polish
   - [ ] 8.1 Bigger reanimation: full-width EKG that flatlines, spikes, then beats in sync with the reveal

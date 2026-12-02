@@ -14,6 +14,7 @@ Necronet lets anyone bring a dead website back to life from the Wayback Machine,
 5. WHEN a URL is submitted THEN the system SHALL list archived HTML captures with HTTP 200, at most one per month.
 6. IF the archive has no captures THEN the system SHALL say there is nothing to raise.
 7. WHEN captures exist THEN the system SHALL preselect the year with the most captures.
+8. WHEN the server responds but Node's HTTP client throws `UND_ERR_HEADERS_OVERFLOW` (oversized response headers) THEN the system SHALL treat the link as alive with cause `guarded`, because the server did answer.
 
 ## Requirement 2: Raise a page faithfully
 **User story:** As a visitor, I want the archived page to work like it did, so that I can actually use it.
@@ -50,6 +51,22 @@ Necronet lets anyone bring a dead website back to life from the Wayback Machine,
 2. The rebuild SHALL keep all real text, images and links, and SHALL NOT invent content.
 3. IF page text exceeds the input limit THEN the system SHALL say so in the rebuild instead of silently dropping it.
 4. IF no API key is configured THEN the system SHALL show a clear setup message.
+
+## Requirement 8: Link-rot healer
+**User story:** As a blogger, Wikipedia editor or docs maintainer, I want to scan a live page for dead outbound links and get ready-made archive replacements, so that I can fix broken citations without checking each URL by hand.
+
+### Acceptance criteria
+1. WHEN the user submits a URL to the healer THEN the system SHALL fetch that page, extract outbound http(s) links to other registrable domains, deduplicate them, skip same-page anchors and non-http schemes, and cap the set at 60 links. Same-site links — where the link's registrable domain matches the page's registrable domain — SHALL be excluded by default, because link rot lives in outbound citations, not in a site's own navigation. The registrable domain is the last two hostname labels, or the last three when the second-to-last label is a common second-level suffix (co, com, org, net, ac, gov, edu, ne) and the TLD is exactly two letters (e.g. example.co.uk). Links to known archive hosts (web.archive.org, archive.org, archive.today, archive.ph) SHALL always be excluded, since those are already archived copies. Before applying the cap, links SHALL be ranked so that links inside citation and main-content elements (cite, .reference, .references, .reflist, article, main, [role=main], #content, #mw-content-text, .post, .entry-content) are kept first, and links inside navigation and language elements (nav, header, footer, aside, links with an hreflang attribute, .interlanguage-link, #p-lang) are kept last. Document order is preserved within each rank.
+2. WHEN extracting links THEN the system SHALL resolve relative URLs against the submitted page's URL before deduplication.
+3. WHEN links have been extracted THEN the system SHALL check the vitality of each link using `checkVitals`, running at most 8 checks concurrently so it does not hammer servers.
+4. WHEN a link's cause of failure is definite (dns, refused, http-error) THEN the system SHALL classify it as dead and find the nearest good Wayback capture.
+5. WHEN a link's cause of failure is ambiguous (timeout, unknown) THEN the system SHALL classify it as uncertain and find the nearest good Wayback capture; uncertain links SHALL be displayed in a separate collapsed section and SHALL NOT be included in exports.
+6. WHEN a nearest capture exists THEN the system SHALL provide a Necronet resurrection link in the format `/?url=<url>&ts=<ts>` and the direct archive URL `https://web.archive.org/web/<ts>/<url>`.
+7. WHEN results are returned THEN live links SHALL be reported as a summary count, not individually listed.
+8. WHEN the user requests an export THEN the system SHALL generate and download a CSV file containing: dead URL, archive replacement URL, and cause of death — without a server round-trip. Only definitively dead links are included; uncertain links are excluded.
+9. WHEN the user requests a Markdown export THEN the system SHALL generate and download a `.md` file with a table of dead URL, replacement link and cause, without a server round-trip. Only definitively dead links are included.
+10. WHEN the submitted URL is invalid or unreachable THEN the system SHALL report a plain-language error.
+11. WHEN no dead links are found THEN the system SHALL say so plainly.
 
 ## Requirement 7: Shareable resurrections
 **User story:** As a visitor who has raised a page, I want to copy a direct link to that exact resurrection so that I can share it with someone who can open it without any manual steps.

@@ -270,6 +270,11 @@ export default function Necronet() {
                 ))}
               </div>
             )}
+            {phase === "idle" && (
+              <div style={{ marginTop: 16 }}>
+                <a href="/heal" className="heal-link">⚕ Got a live page full of dead links? Heal it.</a>
+              </div>
+            )}
             {error && <div className="err">{error}</div>}
           </div>
         </section>

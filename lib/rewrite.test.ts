@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
 import { assetPath, findFlashUrls, isSwf, raisePath, resolveRef, resurrectHtml, rewriteCss } from "./rewrite.ts";
-import { isGuarded, movedAway, normalizeUrl } from "./wayback.ts";
+import { classifyFetchError, isGuarded, movedAway, normalizeUrl } from "./wayback.ts";
 
 const BASE = "http://www.geocities.com/Area51/Shadowlands/6583/";
 const TS = "19991009065556";
@@ -86,8 +86,41 @@ test("a deep page that lands on another host or the homepage is dead", () => {
 });
 
 test("bot walls are not death", () => {
-  for (const s of [401, 403, 429]) assert.equal(isGuarded(s), true);
+  for (const s of [401, 403, 429, 999]) assert.equal(isGuarded(s), true);
   for (const s of [200, 404, 410, 500]) assert.equal(isGuarded(s), false);
+});
+
+test("classifyFetchError maps error codes to correct verdicts", () => {
+  // Timeout: AbortError name, any code
+  const timeout = classifyFetchError("AbortError", "");
+  assert.equal(timeout.alive, false);
+  assert.equal(timeout.cause, "timeout");
+
+  // DNS gone: ENOTFOUND
+  const dns1 = classifyFetchError("Error", "ENOTFOUND");
+  assert.equal(dns1.alive, false);
+  assert.equal(dns1.cause, "dns");
+
+  // DNS gone: EAI_AGAIN (transient resolver failure)
+  const dns2 = classifyFetchError("Error", "EAI_AGAIN");
+  assert.equal(dns2.alive, false);
+  assert.equal(dns2.cause, "dns");
+
+  // Connection refused
+  const refused = classifyFetchError("Error", "ECONNREFUSED");
+  assert.equal(refused.alive, false);
+  assert.equal(refused.cause, "refused");
+
+  // Oversized response headers: server DID answer, so the link is alive
+  const overflow = classifyFetchError("Error", "UND_ERR_HEADERS_OVERFLOW");
+  assert.equal(overflow.alive, true);
+  assert.equal(overflow.cause, "guarded");
+  assert.match(overflow.detail, /alive/i);
+
+  // Unknown errors fall through
+  const unknown = classifyFetchError("TypeError", "SOMETHING_ELSE");
+  assert.equal(unknown.alive, false);
+  assert.equal(unknown.cause, "unknown");
 });
 
 test("unarchived Flash becomes a plaque, and Ruffle stays home", () => {

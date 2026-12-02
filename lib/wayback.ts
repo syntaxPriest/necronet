@@ -54,6 +54,28 @@ async function timedFetch(url: string, ms: number, init: RequestInit = {}): Prom
   }
 }
 
+export type FetchErrorVerdict = Pick<Vitals, "alive" | "cause" | "detail">;
+
+/**
+ * Maps a fetch error name + undici error code to a Vitals verdict.
+ * Pure and synchronous so it can be unit-tested without network access.
+ */
+export function classifyFetchError(name: string, code: string): FetchErrorVerdict {
+  if (name === "AbortError") {
+    return { alive: false, cause: "timeout", detail: "No pulse: the server never answered" };
+  }
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN") {
+    return { alive: false, cause: "dns", detail: "Domain is gone: DNS has no record of it" };
+  }
+  if (code === "ECONNREFUSED") {
+    return { alive: false, cause: "refused", detail: "Connection refused" };
+  }
+  if (code === "UND_ERR_HEADERS_OVERFLOW") {
+    return { alive: true, cause: "guarded", detail: "Alive (the server answered with oversized headers)" };
+  }
+  return { alive: false, cause: "unknown", detail: `Unreachable (${code || name || "error"})` };
+}
+
 /** Checks whether the live site still answers. */
 export async function checkVitals(url: string): Promise<Vitals> {
   try {
@@ -76,18 +98,14 @@ export async function checkVitals(url: string): Promise<Vitals> {
     };
   } catch (err) {
     const e = err as { name?: string; cause?: { code?: string } };
-    const code = e.cause?.code ?? "";
-    if (e.name === "AbortError") return { url, alive: false, status: null, cause: "timeout", detail: "No pulse: the server never answered" };
-    if (code === "ENOTFOUND" || code === "EAI_AGAIN")
-      return { url, alive: false, status: null, cause: "dns", detail: "Domain is gone: DNS has no record of it" };
-    if (code === "ECONNREFUSED") return { url, alive: false, status: null, cause: "refused", detail: "Connection refused" };
-    return { url, alive: false, status: null, cause: "unknown", detail: `Unreachable (${code || e.name || "error"})` };
+    const verdict = classifyFetchError(e.name ?? "", e.cause?.code ?? "");
+    return { url, status: null, ...verdict };
   }
 }
 
-/** Bot walls and rate limits mean someone is home: 401, 403, 429. */
+/** Bot walls and rate limits mean someone is home: 401, 403, 429, and non-standard codes like LinkedIn's 999. */
 export function isGuarded(status: number): boolean {
-  return status === 401 || status === 403 || status === 429;
+  return status === 401 || status === 403 || status === 429 || status >= 600;
 }
 
 /** A deep page that now lands on another site, or on the bare homepage, is effectively dead. Returns where it went. */

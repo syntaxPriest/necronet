@@ -1,0 +1,114 @@
+[tool] Creating task list: Implement Task 7 'Link-rot healer' for Necronet
+[tool] status: Completed
+[tool] Reading wayback.ts:1, rewrite.ts:1, route.ts:1, globals.css:1
+[tool] status: Completed
+Now let me read the spec files and tasks.md:
+[tool] Reading listing necronet-core, page.tsx:1, package.json:1
+[tool] status: Completed
+[tool] Reading requirements.md:1, design.md:1, tasks.md:1
+[tool] status: Completed
+Now I have everything I need. Let me also check for any existing `lib/rewrite.test.ts` to understand the test pattern:
+[tool] Finding /Users/MAC/necronet/lib/*.test.ts
+[tool] status: Completed
+[tool] Reading rewrite.test.ts:1
+[tool] status: Completed
+[tool] Completing #1
+[tool] status: Completed
+Now I have a complete picture. Let me implement everything. I'll work through the files systematically.
+[tool] Editing requirements.md
+[tool] status: Completed
+[tool] Completing #2
+[tool] status: Completed
+Now add the design section:
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Completing #3
+[tool] status: Completed
+Now create `lib/heal.ts`:
+[tool] Creating heal.ts
+[tool] status: Completed
+[tool] Completing #4
+[tool] status: Completed
+Now create `app/api/heal/route.ts`:
+[tool] Creating route.ts
+[tool] status: Completed
+[tool] Completing #5
+[tool] status: Completed
+Now let me check the Next.js docs for App Router conventions before writing the page component:
+[tool] Finding /Users/MAC/necronet/node_modules/next/dist/docs/**/*.md
+[tool] status: Completed
+[tool] Finding /Users/MAC/necronet/node_modules/next/dist/docs/01-app/**...
+[tool] status: Completed
+The existing `app/page.tsx` uses `"use client"` at the top — that's the convention. The page component pattern I see is consistent. Now create the heal page:
+[tool] Creating page.tsx
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+Now add the heal page styles to `app/globals.css`:
+[tool] Editing globals.css
+[tool] status: Completed
+[tool] Completing #7
+[tool] status: Completed
+Now add the link to the main page's idle screen:
+[tool] Editing page.tsx
+[tool] status: Completed
+[tool] Completing #8
+[tool] status: Completed
+Now create the tests:
+[tool] Creating heal.test.ts
+[tool] status: Completed
+[tool] Completing #9
+[tool] status: Completed
+Finally, mark tasks 7, 7.1, 7.2, and 7.3 as done in tasks.md:
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Completing #10
+[tool] status: Completed
+Let me do a final review pass to verify TypeScript correctness — particularly the import of route types in the page component, and the `satisfies` operator usage:
+[tool] Reading page.tsx:1-10
+[tool] status: Completed
+The `import type` from a server-side route file is fine in Next.js — it's a type-only import that gets erased at compile time. The route file exports the types, the page imports them as types. No runtime dependency on server code from the client.
+
+Let me also quickly verify that the `satisfies` operator usage in `route.ts` is TypeScript 5+ compatible (it is — TS 4.9+), and double-check that the `pool` function handles the edge case of `tasks.length === 0`:
+[tool] Reading route.ts:26-75
+[tool] status: Completed
+`Math.min(limit, tasks.length)` → when `tasks.length === 0`, this produces `Math.min(8, 0) = 0`, so `Array.from({ length: 0 }, worker)` is `[]`, and `Promise.all([])` resolves immediately. The early-return guard above (`if (!links.length)`) prevents this case from being reached anyway, but the pool is safe either way.
+
+One thing to double-check: the `tech.md` steering says "Never build an open proxy to arbitrary hosts." The heal route *does* fetch an arbitrary user-supplied URL to read its links. This is intentional by the task spec ("fetches that page, extracts its outbound http(s) links") and is strictly a read-only GET to extract link text — it doesn't proxy or relay that content to users. The server just reads the HTML internally. This is consistent with the probe route that also hits the live URL (`checkVitals`). The prohibition in tech.md targets proxying arbitrary assets on behalf of clients, not fetching a URL server-side to analyze it.
+
+Let me verify the tasks.md update looks right:
+[tool] Reading tasks.md:1
+[tool] status: Completed
+Everything looks correct. Here's a summary of every file changed.
+
+---
+
+## Files changed
+
+**Spec docs**
+
+- **`.kiro/specs/necronet-core/requirements.md`** — added Requirement 8 "Link-rot healer" in EARS style (10 acceptance criteria covering link extraction, concurrency, dead-link display, export, and error cases).
+
+- **`.kiro/specs/necronet-core/design.md`** — added a "Link-rot healer" section with a Mermaid data-flow diagram, the full `HealResult` / `DeadLink` type shapes, the `extractLinks` public API, and a note on where the concurrency helper lives.
+
+- **`.kiro/specs/necronet-core/tasks.md`** — marked 7, 7.1, 7.2 and 7.3 as `[x]`.
+
+---
+
+**New source files**
+
+- **`lib/heal.ts`** — `extractLinks(html, base, cap?)`: pure cheerio-based function that collects `<a href>` values, resolves relative URLs against `base`, strips fragments before deduplication, skips non-http schemes and same-page anchors, and caps results at 60. No network calls; fully testable.
+
+- **`app/api/heal/route.ts`** — `GET /api/heal?url=…`. Validates the URL, fetches the page (10 s timeout), calls `extractLinks`, fans out `checkVitals` over all links with a concurrency-8 pool, calls `nearestGoodCapture` for each dead link, and returns one `HealResult` JSON object. Exports `HealResult` and `DeadLink` types so the client page can import them as types.
+
+- **`app/heal/page.tsx`** — client component at `/heal`. Three phases: idle (form), scanning (animated EKG), done (summary stats + results table). The table shows dead URL, cause of death, nearest capture date linked to `web.archive.org`, and a Necronet "⚡ Raise" deep-link. Two export buttons produce client-side Blob downloads (CSV and Markdown) with no server round-trip.
+
+- **`lib/heal.test.ts`** — 18 tests covering: absolute links, relative resolution, root-relative, property-based relative path resolution, duplicate removal, property-based dedup, mailto/javascript/data/ftp/`#`/fragment-only skipping, cross-page links with fragments (kept, fragment stripped), cap enforcement at custom and default (60) values, cap of 0, mixed content, empty HTML, and HTML with no `<a>` tags.
+
+---
+
+**Modified source files**
+
+- **`app/globals.css`** — appended all `/heal` styles: `.heal-shell`, `.heal-header`, `.heal-hero`, `.heal-title`, `.heal-scanning` (with EKG animation), `.heal-results`, `.heal-summary`, `.heal-table` and its cell classes, `.heal-link`, plus a 640 px breakpoint that hides the cause column on small screens.
+
+- **`app/page.tsx`** — added one line group in the `idle` phase below the omen buttons: `<a href="/heal" className="heal-link">⚕ Got a live page full of dead links? Heal it.</a>`.

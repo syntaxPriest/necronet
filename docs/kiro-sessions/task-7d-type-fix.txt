@@ -1,0 +1,38 @@
+[tool] Reading heal.test.ts:1
+[tool] Reading heal.ts:1
+[tool] status: Completed
+[tool] status: Completed
+The issue is clear: `heal.test.ts` uses `cheerio` (and the types `cheerio.AnyNode` and `cheerio.Element`) without importing it. `heal.ts` itself uses `cheerio.AnyNode` and `cheerio.Element` in the `linkRank` signature, which also won't work since cheerio 1.2 doesn't export those from its namespace.
+
+Let me check what types are available:
+[tool] Running: cd /Users/MAC/necronet && node -e "const c = require('cheerio'); console.log(Object.keys(c).filter(k => k.match(/node|element|any/i)))" 2>&1; ls node_modules/domhandler/lib/*.d.ts 2>/dev/n...
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Running: cd /Users/MAC/necronet && node -e "const c = require('cheerio'); console.log(Object.keys(c).filter(k => k.match(/node|element|any/i)))" 2>&1; ls node_modules/domhandler/lib/*.d.ts 2>/dev/n...
+[tool] Finding node_modules/domhandler/lib/*.d.ts in necronet
+[tool] status: Completed
+[tool] Reading index.d.ts:1
+[tool] status: Completed
+[tool] Reading node.d.ts:1
+[tool] status: Completed
+Both `AnyNode` and `Element` are exported from `domhandler`. Now I have everything I need. I'll:
+
+1. Fix `heal.ts`: replace `cheerio.AnyNode` and `cheerio.Element` with imports from `domhandler`.
+2. Fix `heal.test.ts`: add `import * as cheerio from "cheerio"` at the top.
+[tool] Editing heal.ts
+[tool] status: Completed
+Now fix the `linkRank` signature to use the imported types instead of the cheerio namespace:
+[tool] Editing heal.ts
+[tool] status: Completed
+Now fix the cast inside the `linkRank` body — `cheerio.Element` is used to access `.tagName`:
+[tool] Editing heal.ts
+[tool] status: Completed
+Now fix `heal.test.ts` — add the missing `cheerio` import right after the existing imports:
+[tool] Editing heal.test.ts
+[tool] status: Completed
+Now verify the final state of both files around the changed sections:
+[tool] Reading heal.ts:1-10, heal.ts:73-92, heal.test.ts:1-7
+[tool] status: Completed
+Both files look correct. Let me also do a quick grep to confirm there are no remaining `cheerio.AnyNode` or `cheerio.Element` references in either file:
+[tool] Searching for 'cheerio\.(AnyNode|Element)' in lib
+[tool] status: Completed
+Clean. Here's what was done: `heal.test.ts` was missing `import * as cheerio from "cheerio"`, which caused the eight `ReferenceError: cheerio is not defined` failures in the `linkRank` tests — the fix adds that import as the fifth line, right before the existing imports from `./heal.ts`. On the `heal.ts` side, the `linkRank` function signature used `cheerio.AnyNode` and the ancestor cast used `cheerio.Element`, but cheerio 1.2 doesn't re-export those types from its own namespace; the fix adds `import type { AnyNode, Element } from "domhandler"` (a cheerio peer dependency already present) and updates the two references to use the directly-imported names instead.

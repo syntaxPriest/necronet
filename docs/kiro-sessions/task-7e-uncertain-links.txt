@@ -1,0 +1,113 @@
+[tool] Creating task list: Fix dead link false alarms in Necronet: UND_ERR_HEADERS_O...
+[tool] status: Completed
+[tool] Reading wayback.ts:1, route.ts:1, page.tsx:1, rewrite.test.ts:1
+[tool] status: Completed
+Now let me read the spec files:
+[tool] Finding /Users/MAC/necronet/.kiro/**/*.md
+[tool] status: Completed
+[tool] Reading requirements.md:1, design.md:1
+[tool] status: Completed
+I have everything I need. Let me now implement all the changes:
+[tool] Completing #1
+[tool] status: Completed
+**Task 2: Fix `checkVitals` in `lib/wayback.ts`**
+[tool] Editing wayback.ts
+[tool] status: Completed
+[tool] Completing #2
+[tool] status: Completed
+**Task 3: Add unit tests for `classifyFetchError`**
+[tool] Editing rewrite.test.ts
+[tool] status: Completed
+[tool] Editing rewrite.test.ts
+[tool] status: Completed
+[tool] Completing #3
+[tool] status: Completed
+**Task 4: Update `HealResult` type and `app/api/heal/route.ts`**
+[tool] Editing route.ts
+[tool] status: Completed
+Now update the route logic that builds the `dead` list to also build `uncertain`:
+[tool] Editing route.ts
+[tool] status: Completed
+Now update the return statement:
+[tool] Editing route.ts
+[tool] status: Completed
+Also fix the empty-links early return to include `uncertain`:
+[tool] Editing route.ts
+[tool] status: Completed
+[tool] Completing #4
+[tool] status: Completed
+**Task 5: Update `app/heal/page.tsx`**
+[tool] Editing page.tsx
+[tool] status: Completed
+Now add the CSS for the uncertain section. Let me check what's in `globals.css` for the heal styles first:
+[tool] Searching for 'heal-' in globals.css
+[tool] status: Completed
+[tool] Searching for '\.heal-' in globals.css
+[tool] status: Completed
+[tool] Searching for 'heal-none|heal-raise|heal-archive|heal-cause|heal-detail' in globals.css
+[tool] status: Completed
+[tool] Reading globals.css:220-234
+[tool] status: Completed
+I'll add the CSS for the uncertain section right before the media query:
+[tool] Editing globals.css
+[tool] status: Completed
+[tool] Completing #5
+[tool] status: Completed
+**Task 6: Update the `.kiro` spec files**
+
+Requirement 1 — add AC about oversized headers:
+[tool] Editing requirements.md
+[tool] status: Completed
+Now update Requirement 8 ACs to reflect the dead/uncertain split:
+[tool] Editing requirements.md
+[tool] status: Completed
+Now update `design.md` — the `HealResult` type block and a note about dead/uncertain:
+[tool] Editing design.md
+[tool] status: Completed
+Also update the `lib/wayback.ts` component description in design.md to mention `classifyFetchError`:
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+Let me do a quick sanity check on the final state of the key changed files:
+[tool] Searching for 'classifyFetchError|UND_ERR_HEADERS_OVERFLOW|guarded.*aliv...' in wayback.ts
+[tool] status: Completed
+[tool] Searching for 'uncertain|DEFINITE_CAUSES' in route.ts
+[tool] status: Completed
+[tool] Searching for 'uncertain|No pulse detected|exportCsv|exportMarkdown' in page.tsx
+[tool] status: Completed
+[tool] Searching for 'exportCsv\(|exportMarkdown\(' in page.tsx
+[tool] status: Completed
+Everything looks correct. Here's a summary of what changed across the six files:
+
+---
+
+**`lib/wayback.ts`**
+- Extracted `classifyFetchError(name, code): FetchErrorVerdict` as a pure exported function. It handles the full ladder: `AbortError` → timeout, `ENOTFOUND`/`EAI_AGAIN` → dns, `ECONNREFUSED` → refused, `UND_ERR_HEADERS_OVERFLOW` → **guarded/alive** ("Alive (the server answered with oversized headers)"), anything else → unknown.
+- `checkVitals` catch block now delegates entirely to `classifyFetchError` and spreads the result.
+
+**`lib/rewrite.test.ts`**
+- Added `classifyFetchError` to the import.
+- Added a new test `"classifyFetchError maps error codes to correct verdicts"` covering all six branches, including the `UND_ERR_HEADERS_OVERFLOW` → alive/guarded case.
+
+**`app/api/heal/route.ts`**
+- `HealResult` gains `uncertain: DeadLink[]`.
+- Route logic splits vitals into `deadIndices` (causes in `{dns, refused, http-error}`) and `uncertainIndices` (causes `timeout` or `unknown`). Both get `nearestGoodCapture` lookups in one pooled batch. Both lists are returned in the JSON response.
+
+**`app/heal/page.tsx`**
+- Extracted a reusable `DeadLinksTable` component.
+- Added `uncertainOpen` state.
+- Summary bar shows an "unconfirmed" count in muted style when uncertain links exist.
+- Uncertain links render in a collapsed `<details>`-style section titled **"No pulse detected, but not confirmed dead"** with a plain-language explanation.
+- Both export buttons pass `result.dead` only — uncertain links are excluded.
+
+**`app/globals.css`**
+- Added `.heal-stat-n.muted`, `.heal-uncertain-section`, `.heal-uncertain-toggle`, `.heal-uncertain-title`, `.heal-uncertain-count`, `.heal-uncertain-desc`, `.heal-uncertain-icon`.
+
+**`.kiro/specs/necronet-core/requirements.md`**
+- Requirement 1 AC 8 (new): oversized response headers count as alive.
+- Requirement 8 ACs 4–5 split the dead/uncertain classification; ACs 8–9 note exports exclude uncertain links.
+
+**`.kiro/specs/necronet-core/design.md`**
+- `lib/wayback.ts` component blurb mentions `classifyFetchError` and the `UND_ERR_HEADERS_OVERFLOW` rule.
+- Data-flow step 3 describes the two buckets. `HealResult` type block gains the `uncertain` field.
