@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import type { DeadLink, HealResult } from "@/app/api/heal/route";
+import { ArrowDownTrayIcon, BoltIcon, ChevronDownIcon, ChevronRightIcon, HeartIcon } from "@heroicons/react/20/solid";
 
 type Phase = "idle" | "scanning" | "done" | "error";
 
@@ -82,7 +83,7 @@ function DeadLinksTable({ links }: { links: DeadLink[] }) {
             <td>
               {d.necronetUrl ? (
                 <a href={d.necronetUrl} className="heal-raise-link">
-                  ⚡ Raise
+                  <BoltIcon className="ico" aria-hidden />Raise
                 </a>
               ) : (
                 <span className="heal-none">—</span>
@@ -134,14 +135,12 @@ export default function HealPage() {
 
       <div className="heal-shell">
         <header className="heal-header">
-          <a href="/" className="heal-back" title="Back to Necronet">← Necronet</a>
-          <div className="mark">
-            <i />
-            Link-rot healer
-          </div>
+          <a href="/" className="heal-back" title="Back to Necronet"><i />Necronet</a>
+          <a href="/" className="toplink">Raise a dead page</a>
         </header>
 
         <section className="heal-hero">
+          <div className="mark"><i />Link-rot healer</div>
           <h1 className="heal-title">
             Find every<br /><em>dead link</em> on a page.
           </h1>
@@ -166,7 +165,7 @@ export default function HealPage() {
               spellCheck={false}
             />
             <button className="btn-raise" disabled={phase === "scanning"}>
-              {phase === "scanning" ? "Scanning…" : "⚕ Scan it"}
+              {phase === "scanning" ? "Scanning…" : <><HeartIcon className="ico" aria-hidden />Scan it</>}
             </button>
           </form>
 
@@ -219,10 +218,10 @@ export default function HealPage() {
                 <div className="heal-export-row">
                   <span className="heal-export-label">Export replacements:</span>
                   <button className="ghost-btn heal-export-btn" onClick={() => exportCsv(result.dead)}>
-                    ↓ CSV
+                    <ArrowDownTrayIcon className="ico" aria-hidden />CSV
                   </button>
                   <button className="ghost-btn heal-export-btn" onClick={() => exportMarkdown(result.dead)}>
-                    ↓ Markdown
+                    <ArrowDownTrayIcon className="ico" aria-hidden />Markdown
                   </button>
                 </div>
 
@@ -237,7 +236,7 @@ export default function HealPage() {
                   aria-expanded={uncertainOpen}
                   onClick={() => setUncertainOpen((o) => !o)}
                 >
-                  <span className="heal-uncertain-icon">{uncertainOpen ? "▾" : "▸"}</span>
+                  <span className="heal-uncertain-icon">{uncertainOpen ? <ChevronDownIcon className="ico" aria-hidden /> : <ChevronRightIcon className="ico" aria-hidden />}</span>
                   <span className="heal-uncertain-title">
                     No pulse detected, but not confirmed dead
                   </span>

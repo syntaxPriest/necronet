@@ -137,9 +137,9 @@ var loaded=false,player=null,playing=false;
 var btn=document.createElement("button");
 btn.setAttribute("data-necronet-midi-btn","");
 btn.textContent="\\u25B6 Play the soundtrack${yearLabel}";
-btn.style.cssText="position:fixed;bottom:18px;left:18px;z-index:9999;padding:7px 14px;background:#0b0e0c;border:1px solid #4ade80;border-radius:999px;color:#4ade80;font:12px/1 'JetBrains Mono',monospace;cursor:pointer;opacity:0.92";
+btn.style.cssText="position:fixed;bottom:18px;left:18px;z-index:9999;padding:7px 14px;background:#0a0a0a;border:1px solid #0a0a0a;border-radius:999px;color:#fff;font:500 12px/1 'Geist',system-ui,sans-serif;box-shadow:0 8px 24px -8px rgba(0,0,0,.4);cursor:pointer;opacity:0.92";
 document.body.appendChild(btn);
-function fail(){btn.disabled=false;btn.style.animation="";btn.textContent="\\u26B0 Soundtrack could not be raised";btn.style.borderColor="#ff5a4e";btn.style.color="#ff5a4e";}
+function fail(){btn.disabled=false;btn.style.animation="";btn.textContent="Soundtrack could not be raised";btn.style.background="#fff";btn.style.borderColor="#e5322d";btn.style.color="#e5322d";}
 function startPlayer(){
   player=document.createElement("midi-player");
   player.setAttribute("src",URLS[0]);
@@ -195,7 +195,7 @@ export function isSwf(bytes: Uint8Array): boolean {
 
 function flashPlaque(width?: string, height?: string): string {
   const dim = (v: string | undefined, d: string) => (v && /^\d+%?$/.test(v) ? (v.endsWith("%") ? v : `${v}px`) : d);
-  return `<div data-necronet-flash-lost style="display:inline-grid;place-items:center;width:${dim(width, "320px")};height:${dim(height, "240px")};max-width:100%;background:#0b0e0c;border:1px dashed #9a7;color:#9a7;font:12px monospace;text-align:center">⚰ This Flash movie was never archived.<br>It is lost to time.</div>`;
+  return `<div data-necronet-flash-lost style="display:inline-grid;place-items:center;width:${dim(width, "320px")};height:${dim(height, "240px")};max-width:100%;background:#f7f7f5;border:1px solid rgba(10,10,10,.16);border-radius:10px;color:#6f6f6b;font:13px/1.5 system-ui,sans-serif;text-align:center">This Flash movie was never archived.<br>It is lost to time.</div>`;
 }
 
 /**
@@ -330,7 +330,7 @@ export function resurrectHtml(
     autopsy.applets++;
     const el = $(n);
     el.replaceWith(
-      `<div data-necronet-applet style="display:inline-block;padding:8px 12px;border:1px dashed #9a7;color:#9a7;font:12px monospace">☠ Java applet "${(el.attr("code") ?? "unknown").replace(/[<>"]/g, "")}" could not be raised</div>`,
+      `<div data-necronet-applet style="display:inline-block;padding:8px 12px;border:1px solid rgba(10,10,10,.16);border-radius:8px;background:#f7f7f5;color:#6f6f6b;font:13px system-ui,sans-serif">Java applet "${(el.attr("code") ?? "unknown").replace(/[<>"]/g, "")}" could not be raised</div>`,
     );
   });
 

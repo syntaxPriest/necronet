@@ -62,7 +62,7 @@ async function findLostFlash(html: string, base: string, ts: string): Promise<Se
 function tombstone(url: string, reason: string) {
   const safe = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   return new Response(
-    `<!doctype html><meta charset=utf-8><body style="margin:0;display:grid;place-items:center;height:100vh;background:#07090a;color:#8fa08a;font:14px ui-monospace,monospace;text-align:center"><div><div style="font-size:48px">⚰</div><p>${safe(url)}</p><p style="opacity:.6">${safe(reason)}</p></div>`,
+    `<!doctype html><meta charset=utf-8><body style="margin:0;display:grid;place-items:center;height:100vh;background:#fff;color:#6f6f6b;font:14px system-ui,sans-serif;text-align:center"><div><div style="width:10px;height:10px;border-radius:50%;background:#e5322d;margin:0 auto 18px"></div><p>${safe(url)}</p><p style="opacity:.6">${safe(reason)}</p></div>`,
     { status: 404, headers: { "content-type": "text/html; charset=utf-8" } },
   );
 }

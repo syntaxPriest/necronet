@@ -13,4 +13,4 @@ inclusion: always
 - **Flash:** Ruffle from unpkg, pinned to an exact version (`RUFFLE_VERSION` in `lib/rewrite.ts`), only injected when a SWF is present.
 - **Claude:** `@anthropic-ai/sdk`, model `claude-opus-5-5`, streaming, server-side fallbacks on. The key lives only in server env (`ANTHROPIC_API_KEY`).
 - **Tests:** `node --test` with `fast-check` property-based tests in `lib/*.test.ts`. Every pure rewrite rule gets a property test.
-- **Styling:** plain CSS in `app/globals.css` with tokens on `:root`. Fonts: Instrument Serif (display), Geist (UI), JetBrains Mono (data).
+- **Styling:** plain CSS in `app/globals.css` with tokens on `:root`. Fonts: Bricolage Grotesque (display), Geist (UI), Geist Mono (data). Icons: `@heroicons/react` 2.2.0.

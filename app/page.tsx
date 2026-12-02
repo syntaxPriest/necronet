@@ -2,6 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Autopsy } from "@/lib/rewrite";
+import {
+  ArchiveBoxIcon,
+  ArrowLeftIcon,
+  BoltIcon,
+  CheckIcon,
+  ClipboardDocumentListIcon,
+  HeartIcon,
+  LinkIcon,
+  MagnifyingGlassIcon,
+  SpeakerWaveIcon,
+  SpeakerXMarkIcon,
+} from "@heroicons/react/20/solid";
 
 type Snapshot = { ts: string; original: string; length: number };
 type Vitals = { alive: boolean; status: number | null; cause: string; detail: string };
@@ -10,12 +22,28 @@ type Grave = { url: string; ts: string; title: string; at: number };
 type Phase = "idle" | "probing" | "diagnosed" | "raising" | "raised";
 
 const OMENS = [
-  "geocities.com/Area51/Shadowlands/6583",
-  "www.geocities.com/SiliconValley/",
-  "www.angelfire.com/",
-  "www.homestead.com/",
+  "geocities.com/Area51/",
   "www.altavista.com/",
+  "www.angelfire.com/",
+  "www.homestarrunner.com/",
 ];
+
+const ICONS = {
+  back: ArrowLeftIcon,
+  autopsy: ClipboardDocumentListIcon,
+  graves: ArchiveBoxIcon,
+  link: LinkIcon,
+  pulse: HeartIcon,
+  soundOn: SpeakerWaveIcon,
+  soundOff: SpeakerXMarkIcon,
+  check: CheckIcon,
+  search: MagnifyingGlassIcon,
+  bolt: BoltIcon,
+};
+function Icon({ name }: { name: keyof typeof ICONS }) {
+  const C = ICONS[name];
+  return <C className="ico" aria-hidden />;
+}
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fmt = (ts: string) => `${MONTHS[Number(ts.slice(4, 6)) - 1] ?? ""} ${ts.slice(0, 4)}`;
@@ -315,7 +343,7 @@ export default function Necronet() {
     } catch (e) {
       if ((e as Error).name !== "AbortError") {
         setModernDoc(
-          `<body style="background:#06080a;color:#ff5a4e;font:14px monospace;display:grid;place-items:center;height:100vh;margin:0">${String((e as Error).message).replace(/</g, "&lt;")}</body>`,
+          `<body style="background:#fff;color:#e5322d;font:14px monospace;display:grid;place-items:center;height:100vh;margin:0">${String((e as Error).message).replace(/</g, "&lt;")}</body>`,
         );
       }
     } finally {
@@ -354,8 +382,22 @@ export default function Necronet() {
 
       {(phase === "idle" || phase === "probing" || phase === "diagnosed") && (
         <section className="crypt">
+          <header className="topbar">
+            <a className="wordmark" href="/"><i />Necronet</a>
+            <nav className="topnav">
+              <a className="toplink" href="/heal"><Icon name="pulse" /><span className="lbl">Link-rot healer</span></a>
+              <button
+                className={`sound-toggle${soundEnabled ? " on" : ""}`}
+                onClick={toggleSound}
+                title={soundEnabled ? "Mute heartbeat" : "Play a heartbeat when a page is raised"}
+                aria-label={soundEnabled ? "Mute heartbeat" : "Unmute heartbeat"}
+              >
+                <Icon name={soundEnabled ? "soundOn" : "soundOff"} />
+              </button>
+            </nav>
+          </header>
           <div className="crypt-inner">
-            <div className="mark"><i />Necronet</div>
+            <div className="mark"><i />Kiroween 2026 · Resurrection</div>
             <h1 className="headline">
               Every dead link<br />deserves a <em>second life.</em>
             </h1>
@@ -379,38 +421,26 @@ export default function Necronet() {
                 spellCheck={false}
               />
               <button className="btn-raise" disabled={phase === "probing"}>
-                {phase === "probing" ? "Checking pulse…" : "⚡ Find it"}
+                {phase === "probing" ? "Checking pulse…" : <><Icon name="search" />Find it</>}
               </button>
             </form>
             {phase === "idle" && (
               <div className="omens">
+                <span className="omens-label">Try</span>
                 {OMENS.map((o) => (
                   <button key={o} className="omen" onClick={() => summon(o)}>{o}</button>
                 ))}
               </div>
             )}
-            {phase === "idle" && (
-              <div style={{ marginTop: 16 }}>
-                <a href="/heal" className="heal-link">⚕ Got a live page full of dead links? Heal it.</a>
-              </div>
-            )}
             {error && <div className="err">{error}</div>}
           </div>
-          {/* 8.2 — speaker toggle, bottom-right of crypt */}
-          <button
-            className={`sound-toggle${soundEnabled ? " on" : ""}`}
-            onClick={toggleSound}
-            title={soundEnabled ? "Mute heartbeat" : "Unmute heartbeat on raise"}
-            aria-label={soundEnabled ? "Mute heartbeat" : "Unmute heartbeat"}
-          >
-            {soundEnabled ? "🔊" : "🔇"}
-          </button>
         </section>
       )}
 
       {phase !== "raised" && phase !== "raising" && (
         <svg className="ekg" viewBox="0 0 1400 120" preserveAspectRatio="none" aria-hidden>
           <path className="flat" d="M0 80 H1400" />
+          <path className="blip" d="M0 80 H20 l8 -5 l6 5 H50 l8 20 l12 -72 l12 84 l8 -28 H120" />
         </svg>
       )}
 
@@ -448,8 +478,7 @@ export default function Necronet() {
               {(byYear.get(year) ?? []).map((s) => (
                 <button
                   key={s.ts}
-                  className="omen"
-                  style={picked?.ts === s.ts ? { color: "var(--life)", borderColor: "var(--life)" } : undefined}
+                  className={`omen${picked?.ts === s.ts ? " on" : ""}`}
                   onClick={() => setPicked(s)}
                 >
                   {MONTHS[Number(s.ts.slice(4, 6)) - 1]}
@@ -461,7 +490,7 @@ export default function Necronet() {
             <div className="picked">{picked ? fmt(picked.ts) : "Pick a moment"}<small>{picked?.original}</small></div>
             <div style={{ display: "flex", gap: 8 }}>
               <button className="ghost-btn" onClick={() => { setPhaseAndRef("idle"); setProbe(null); }}>Cancel</button>
-              <button className="btn-raise" disabled={!picked} onClick={() => picked && raise(picked)}>⚡ Raise it</button>
+              <button className="btn-raise" disabled={!picked} onClick={() => picked && raise(picked)}><Icon name="bolt" />Raise it</button>
             </div>
           </div>
         </section>
@@ -506,11 +535,11 @@ export default function Necronet() {
               }}
             />
           ) : (
-            <iframe srcDoc={modernDoc || "<body style='background:#06080a'></body>"} title="Modern rebuild" sandbox="allow-scripts allow-popups" />
+            <iframe srcDoc={modernDoc || "<body style='background:#fff'></body>"} title="Modern rebuild" sandbox="allow-scripts allow-popups" />
           )}
 
           <nav className="hud">
-            <button className="hud-btn" onClick={back} title="Back to the crypt">←<span className="lbl">Crypt</span></button>
+            <button className="hud-btn" onClick={back} title="Back to the start"><Icon name="back" /><span className="lbl">Back</span></button>
             <span className="sep" />
             <span className="hud-addr" title={current?.url}>
               <b>{current ? fmt(current.ts) : "…"}</b>
@@ -526,14 +555,14 @@ export default function Necronet() {
               </>
             )}
             <button className={`hud-btn ${drawer === "autopsy" ? "on" : ""}`} onClick={() => setDrawer(drawer === "autopsy" ? "none" : "autopsy")}>
-              ✚<span className="lbl">Autopsy{repaired ? ` · ${repaired}` : ""}</span>
+              <Icon name="autopsy" /><span className="lbl">Autopsy</span>{repaired > 0 && <span className="count">{repaired}</span>}
             </button>
             <button className={`hud-btn ${drawer === "graves" ? "on" : ""}`} onClick={() => setDrawer(drawer === "graves" ? "none" : "graves")}>
-              ⚰<span className="lbl">Graveyard</span>
+              <Icon name="graves" /><span className="lbl">Graveyard</span>
             </button>
             <span className="sep" />
             <button className="hud-btn" onClick={copyLink} title="Copy resurrection link">
-              🔗<span className="lbl">{copied ? "Copied" : "Copy link"}</span>
+              <Icon name={copied ? "check" : "link"} /><span className="lbl">{copied ? "Copied" : "Copy link"}</span>
             </button>
           </nav>
 
@@ -591,7 +620,7 @@ export default function Necronet() {
 
           {mode === "original" && byYear.size > 1 && current && (
             <div className="scrub">
-              <div className="scrub-head"><span>Travel through time</span><span>{fmt(current.ts)}</span></div>
+              <div className="scrub-head"><span>Travel through time</span><b>{fmt(current.ts)}</b></div>
               <div className="bars">
                 {years.map((y) => {
                   const list = byYear.get(y) ?? [];
