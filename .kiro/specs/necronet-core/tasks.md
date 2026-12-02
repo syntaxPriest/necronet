@@ -42,5 +42,5 @@
   - [x] 9.2 Retry once on Wayback 5xx/timeouts with jittered backoff
 
 - [ ] 10. Ship
-  - [ ] 10.1 Deploy to Vercel with `ANTHROPIC_API_KEY`
+  - [x] 10.1 Deploy to Vercel (https://necronet-nu.vercel.app). There is no `ANTHROPIC_API_KEY`, so Reborn is hidden.
   - [ ] 10.2 README screenshots and a demo GIF
