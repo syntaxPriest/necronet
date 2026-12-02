@@ -136,7 +136,7 @@ body { font-feature-settings: "ss01", "cv11"; }
 .ekg-beat { stroke: var(--ink); stroke-width: 1.8; stroke-dasharray: 600 600; stroke-dashoffset: 600; animation: ekg-beat-appear 0.4s linear 0.85s forwards, ekg-beat-scroll 1.1s linear 0.85s infinite; }
 @keyframes ekg-beat-appear { from { stroke-dashoffset: 600; opacity: 0; } to { stroke-dashoffset: 0; opacity: 1; } }
 @keyframes ekg-beat-scroll { from { stroke-dashoffset: 600; } to { stroke-dashoffset: 0; } }
-.ritual-text { position: relative; z-index: 1; text-align: center; margin-bottom: 250px; animation: ritual-fade-in 0.5s ease-out 0.2s both; }
+.ritual-text { position: relative; z-index: 1; text-align: center; margin-bottom: 310px; animation: ritual-fade-in 0.5s ease-out 0.2s both; }
 @keyframes ritual-fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .ritual-year { font-family: var(--serif); font-weight: 700; font-size: clamp(84px, 16vw, 176px); line-height: 0.9; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; font-variation-settings: "opsz" 96; color: var(--ink); }
 .ritual-url { font-family: var(--mono); font-size: clamp(11px, 1.5vw, 13px); color: var(--mute); margin-top: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: min(680px, 90vw); }
