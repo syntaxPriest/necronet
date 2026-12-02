@@ -13,6 +13,7 @@ import {
   MagnifyingGlassIcon,
   SpeakerWaveIcon,
   SpeakerXMarkIcon,
+  ArrowDownTrayIcon,
 } from "@heroicons/react/20/solid";
 
 type Snapshot = { ts: string; original: string; length: number };
@@ -43,6 +44,7 @@ const ICONS = {
   soundOff: SpeakerXMarkIcon,
   check: CheckIcon,
   search: MagnifyingGlassIcon,
+  keep: ArrowDownTrayIcon,
   bolt: BoltIcon,
 };
 function Icon({ name }: { name: keyof typeof ICONS }) {
@@ -373,6 +375,27 @@ export default function Necronet() {
     history.replaceState(null, "", "/");
   };
 
+  const [keeping, setKeeping] = useState(false);
+  const keepPage = async () => {
+    if (!current || keeping) return;
+    setKeeping(true);
+    try {
+      const res = await fetch(`/api/keep?ts=${current.ts}&url=${encodeURIComponent(current.url)}`);
+      if (!res.ok) throw new Error();
+      const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "necronet-page.html";
+      const href = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch {
+      setErrors((e) => [...e, "Couldn't package this page. The archive may be slow tonight."]);
+    } finally {
+      setKeeping(false);
+    }
+  };
+
   const copyLink = () => {
     navigator.clipboard.writeText(window.location.href).then(() => {
       setCopied(true);
@@ -412,8 +435,8 @@ export default function Necronet() {
               Every dead link<br />deserves a <em>second life.</em>
             </h1>
             <p className="sub">
-              Paste a website that&apos;s gone. Necronet digs it out of the Wayback Machine and stitches it back
-              together, with working images, links, frames and even Flash.
+              Paste a website that&apos;s gone. Necronet raises it from the Wayback Machine so you can browse it,
+              play its Flash and keep a copy. Then it repairs the dead links on your own pages.
             </p>
             <form
               className="summon"
@@ -577,6 +600,9 @@ export default function Necronet() {
               <Icon name="graves" /><span className="lbl">Graveyard</span>
             </button>
             <span className="sep" />
+            <button className="hud-btn" onClick={keepPage} disabled={keeping} title="Download this page as one file, images included">
+              <Icon name="keep" /><span className="lbl">{keeping ? "Packing…" : "Keep it"}</span>
+            </button>
             <button className="hud-btn" onClick={copyLink} title="Copy resurrection link">
               <Icon name={copied ? "check" : "link"} /><span className="lbl">{copied ? "Copied" : "Copy link"}</span>
             </button>
