@@ -118,7 +118,8 @@ export async function GET(req: Request) {
   );
 
   const allBrokenIndices = [...deadIndices, ...uncertainIndices];
-  const captureTasks = allBrokenIndices.map((i) => () => nearestGoodCapture(links[i], ts));
+  // One archive hiccup must not sink the whole scan: a failed lookup just means "no capture found".
+  const captureTasks = allBrokenIndices.map((i) => () => nearestGoodCapture(links[i], ts).catch(() => null));
   const captures = await pool(captureTasks, CONCURRENCY);
 
   function buildDeadLink(linkIdx: number, ci: number): DeadLink {

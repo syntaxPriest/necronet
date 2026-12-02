@@ -4,6 +4,12 @@ import { useCallback, useState } from "react";
 import type { DeadLink, HealResult } from "@/app/api/heal/route";
 import { ArrowDownTrayIcon, BoltIcon, ChevronDownIcon, ChevronRightIcon, HeartIcon } from "@heroicons/react/20/solid";
 
+// Wikipedia articles with plenty of dead citations. Checked 2026-12-02.
+const EXAMPLES = [
+  { label: "GeoCities", url: "https://en.wikipedia.org/wiki/GeoCities" },
+  { label: "Space Jam (1996)", url: "https://en.wikipedia.org/wiki/Space_Jam_(film)" },
+];
+
 type Phase = "idle" | "scanning" | "done" | "error";
 
 const CAUSE_LABELS: Record<string, string> = {
@@ -168,6 +174,24 @@ export default function HealPage() {
               {phase === "scanning" ? "Scanning…" : <><HeartIcon className="ico" aria-hidden />Scan it</>}
             </button>
           </form>
+
+          {phase !== "scanning" && !result && (
+            <div className="omens">
+              <span className="omens-label">Try a Wikipedia article</span>
+              {EXAMPLES.map((ex) => (
+                <button
+                  key={ex.url}
+                  className="omen"
+                  onClick={() => {
+                    setInput(ex.url);
+                    scan(ex.url);
+                  }}
+                >
+                  {ex.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {phase === "error" && <div className="err">{errorMsg}</div>}
         </section>

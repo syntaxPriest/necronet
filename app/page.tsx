@@ -21,11 +21,16 @@ type Probe = { url: string; vitals: Vitals | null; snapshots: Snapshot[] };
 type Grave = { url: string; ts: string; title: string; at: number };
 type Phase = "idle" | "probing" | "diagnosed" | "raising" | "raised";
 
+// Famous dead sites that raise cleanly. Checked against the live web and the archive on 2026-12-02.
 const OMENS = [
-  "geocities.com/Area51/",
-  "www.altavista.com/",
-  "www.angelfire.com/",
-  "www.homestarrunner.com/",
+  { name: "GeoCities Area 51", url: "geocities.com/Area51/", cause: "Redirects to Yahoo", ts: "1999" },
+  { name: "Angelfire", url: "www.angelfire.com/", cause: "Domain gone", ts: "2001" },
+  { name: "AltaVista", url: "www.altavista.com/", cause: "Redirects to Yahoo", ts: "2000" },
+  { name: "Netscape", url: "www.netscape.com/", cause: "Redirects to AOL", ts: "2000" },
+  { name: "Bebo", url: "www.bebo.com/", cause: "404 Not Found", ts: "2007" },
+  { name: "MP3.com", url: "www.mp3.com/", cause: "Domain parked", ts: "2004" },
+  { name: "Borders", url: "www.borders.com/", cause: "Redirects to B&N", ts: "2000" },
+  { name: "Google+", url: "plus.google.com/", cause: "Shut down 2019", ts: "2013" },
 ];
 
 const ICONS = {
@@ -214,7 +219,7 @@ export default function Necronet() {
     return Array.from({ length: last - first + 1 }, (_, i) => String(first + i));
   }, [byYear]);
 
-  const summon = useCallback(async (raw: string) => {
+  const summon = useCallback(async (raw: string, preferTs?: string) => {
     const target = raw.trim();
     if (!target) return;
     setInput(target);
@@ -230,8 +235,13 @@ export default function Necronet() {
       const counts = new Map<string, number>();
       for (const s of data.snapshots) counts.set(s.ts.slice(0, 4), (counts.get(s.ts.slice(0, 4)) ?? 0) + 1);
       const best = [...counts.entries()].sort((a, b) => b[1] - a[1] || Number(a[0]) - Number(b[0]))[0][0];
-      setYear(best);
-      setPicked(data.snapshots.find((s) => s.ts.startsWith(best)) ?? data.snapshots[0]);
+      // An example can ask for its best-looking moment instead.
+      const want = preferTs ? Number(preferTs.padEnd(14, "0")) : 0;
+      const pick = want
+        ? data.snapshots.reduce((a, b) => (Math.abs(Number(b.ts) - want) < Math.abs(Number(a.ts) - want) ? b : a))
+        : data.snapshots.find((s) => s.ts.startsWith(best)) ?? data.snapshots[0];
+      setYear(pick.ts.slice(0, 4));
+      setPicked(pick);
       setPhaseAndRef("diagnosed");
     } catch (e) {
       setError((e as Error).message);
@@ -425,11 +435,17 @@ export default function Necronet() {
               </button>
             </form>
             {phase === "idle" && (
-              <div className="omens">
-                <span className="omens-label">Try</span>
-                {OMENS.map((o) => (
-                  <button key={o} className="omen" onClick={() => summon(o)}>{o}</button>
-                ))}
+              <div className="examples">
+                <div className="examples-label">Or raise a famous dead site</div>
+                <div className="examples-grid">
+                  {OMENS.map((o) => (
+                    <button key={o.url} className="example" onClick={() => summon(o.url, o.ts)}>
+                      <span className="example-name">{o.name}</span>
+                      <span className="example-url">{o.url}</span>
+                      <span className="example-cause"><i />{o.cause}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             {error && <div className="err">{error}</div>}
