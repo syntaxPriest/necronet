@@ -37,9 +37,9 @@
   - [x] 8.1 Bigger reanimation: full-width EKG that flatlines, spikes, then beats in sync with the reveal
   - [x] 8.2 Optional heartbeat sound on raise (muted by default)
 
-- [ ] 9. Resilience
-  - [ ] 9.1 In-memory LRU cache for captures (key: ts+url), so repeat views don't refetch
-  - [ ] 9.2 Retry once on Wayback 5xx/timeouts with jittered backoff
+- [x] 9. Resilience
+  - [x] 9.1 In-memory LRU cache for captures (key: ts+url), so repeat views don't refetch
+  - [x] 9.2 Retry once on Wayback 5xx/timeouts with jittered backoff
 
 - [ ] 10. Ship
   - [ ] 10.1 Deploy to Vercel with `ANTHROPIC_API_KEY`

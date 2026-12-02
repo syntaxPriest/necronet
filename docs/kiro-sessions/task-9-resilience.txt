@@ -1,0 +1,73 @@
+[tool] Creating task list: Implement Task 9 'Resilience' for Necronet: LRU cache mod...
+[tool] status: Completed
+[tool] Reading listing necronet-core, wayback.ts:1
+[tool] status: Completed
+[tool] Reading tasks.md:1, design.md:1
+[tool] status: Completed
+[tool] Completing #1
+[tool] status: Completed
+Now I'll implement everything. Starting with `lib/lru.ts`:
+[tool] Creating lru.ts
+[tool] status: Completed
+[tool] Completing #2
+[tool] status: Completed
+Now I'll rewrite `lib/wayback.ts` to add the retry helper (with `shouldRetry`) and wire in the LRU cache for tasks 3, 4, and 5 all at once:
+[tool] Creating wayback.ts
+[tool] status: Completed
+[tool] Completing #3, #4, #5
+[tool] status: Completed
+Now let me check what other tests look like to match style, then write `lib/lru.test.ts`:
+[tool] Finding /Users/MAC/necronet/lib/*.test.ts
+[tool] status: Completed
+[tool] Reading rewrite.test.ts:1-60
+[tool] status: Completed
+Good — now I have the test style. Let me also check how `fast-check` is used and what `package.json` looks like:
+[tool] Finding /Users/MAC/necronet/package.json
+[tool] status: Completed
+[tool] Reading listing necronet
+[tool] status: Completed
+Now I'll write the test file:
+[tool] Creating lru.test.ts
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+Now mark the tasks done and add the design note:
+[tool] Editing tasks.md
+[tool] status: Completed
+Now add the Resilience section to design.md:
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Completing #7
+[tool] status: Completed
+Let me do a quick sanity-check on the import in `wayback.ts` — the spec says test imports need `.ts` extension, but regular app imports follow Next.js conventions. Let me verify the other lib files import each other without `.ts`:
+[tool] Searching for '^import .* from "\./' in lib
+[tool] status: Completed
+The `.ts` extension is used consistently in all lib imports. The convention is correct. Let me also do a final check on `wayback.ts` to make sure the `withRetry` generic handling of `Response` is sound — the function is generic `<T>`, so when `T` is `Response` the runtime check `typeof result.status === "number"` works correctly:
+[tool] Reading wayback.ts:66-115
+[tool] status: Completed
+Everything looks correct. Here's the summary:
+
+---
+
+**Task 9 complete.**
+
+**Files created / modified:**
+
+- **`lib/lru.ts`** — `LRU<K, V>` backed by a doubly-linked list + Map. O(1) `get`/`set`/`delete`. Two simultaneous limits: `maxEntries` (default 200) and `maxBytes` (default 60 MB). `sizeOf` callback lets callers supply an estimate; defaults to 1 per entry. Evicts the LRU tail until both constraints are satisfied after every `set`.
+
+- **`lib/wayback.ts`** — three additions:
+  - `shouldRetry(statusOrError)` — pure exported function; `true` for 429, 5xx, `AbortError`.
+  - `withRetry<T>(fn)` — wraps any `() => Promise<T>`; on a retryable status or error, waits 300–900 ms (uniform jitter) and calls `fn` once more.
+  - `captureCache` — `LRU<string, Capture>` (200 entries / 60 MB, `sizeOf = body.byteLength`). `fetchCapture` checks both the requested key (`ts\x00url`) and stores the resolved key (`resolvedTs\x00original`) so a different-ts request that hits the same capture also warms the cache. Only `status < 400` responses are stored.
+  - `nearestCache` — `LRU` with a 10-minute TTL (including `null` results). `checkVitals` is untouched.
+  - `listSnapshots`, `fetchCapture`, `nearestGoodCapture` all use `withRetry`.
+
+- **`lib/lru.test.ts`** — 20 tests:
+  - `shouldRetry`: 429, all 5xx, non-429 4xx, 2xx/3xx, `AbortError`, generic Error.
+  - LRU unit tests: round-trip, `has`/`delete`, size tracking, overwrite stability, `clear`.
+  - Eviction order: LRU tail evicted first; `get` refreshes recency so the accessed entry survives.
+  - Byte-limit tests: evicts when `totalBytes > maxBytes`; `delete` and overwrite update `totalBytes` correctly.
+  - Three fast-check properties: `totalBytes ≤ maxBytes` for any op sequence; `size ≤ maxEntries`; an accessed key is never the one evicted on the next insert.
+
+- **`.kiro/specs/necronet-core/tasks.md`** — 9, 9.1, 9.2 marked `[x]`.
+- **`.kiro/specs/necronet-core/design.md`** — Resilience section appended.

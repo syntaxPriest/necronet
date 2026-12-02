@@ -152,3 +152,23 @@ An optional `soundEnabled` boolean (default `false`, persisted as `necronet:soun
 
 **Deep-link boot**
 The existing `useEffect` on mount calls `raise({ ts, original: url, length: 0 })` for `/?url=…&ts=…` links. Because `raise()` now sets `raisingSnap` before transitioning to `"raising"`, the ritual overlay has the correct year and URL even on a cold load from a shared link.
+
+## Resilience
+
+**LRU capture cache (`lib/lru.ts` + `lib/wayback.ts`)**
+
+`LRU<K, V>` is a generic doubly-linked-list + Map cache with O(1) get/set/delete. Two limits apply simultaneously: `maxEntries` (default 200) and `maxBytes` (default 60 MB). The byte estimate is supplied by the caller via a `sizeOf` callback; when omitted every entry counts as 1 byte. The LRU tail is evicted repeatedly until both constraints are satisfied.
+
+`fetchCapture` maintains a `captureCache` (200 entries / 60 MB, `sizeOf = body.byteLength`). It is keyed first on the requested `ts\x00url`; on a successful fetch the resolved `ts\x00original` key is also stored so a later request at a different timestamp that resolves to the same capture hits the cache directly. Only responses with `status < 400` are cached.
+
+`nearestGoodCapture` maintains a separate `nearestCache` (500 entries, no byte limit — `Snapshot` objects are small) with a 10-minute TTL per key. `null` results (no archive snapshot found) are cached too, so repeated requests for a dead URL don't hammer the CDX index.
+
+The caches are module-level globals, so they live for the life of a single server instance. On Vercel, each serverless invocation starts cold, so the cache amortises only within a warm instance. That is acceptable — the goal is to absorb burst traffic on a single raise session, not long-term memoisation.
+
+**Retry helper (`shouldRetry` + `withRetry`)**
+
+`shouldRetry(statusOrError)` is a pure exported function: it returns `true` for HTTP 429, any 5xx status, and `AbortError` (network timeout). All other 4xx codes and non-timeout errors return `false`.
+
+`withRetry(fn)` wraps any `() => Promise<T>`. If the promise rejects with a retryable error, or resolves to a `Response` whose status is retryable, it waits a jittered delay (uniform 300–900 ms) and calls `fn` once more. No further retries are attempted.
+
+`listSnapshots`, `fetchCapture`, and `nearestGoodCapture` all pass their inner `timedFetch` call through `withRetry`. `checkVitals` is deliberately excluded — it checks the live web and a 429 from the target site is meaningful, not a transient archive fault.
