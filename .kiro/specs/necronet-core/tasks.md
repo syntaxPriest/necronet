@@ -24,9 +24,9 @@
   - [ ] 5.1 Play `<bgsound>` and `.mid` embeds with a soundfont MIDI player, behind a "▶ Play soundtrack" control (browsers block autoplay)
   - [ ] 5.2 Count MIDI as "restored" in the Autopsy once playable, plus a property test
 
-- [ ] 6. Shareable resurrections
-  - [ ] 6.1 Deep links: `/?url=…&ts=…` opens straight into the raised view
-  - [ ] 6.2 "Copy resurrection link" in the HUD
+- [x] 6. Shareable resurrections
+  - [x] 6.1 Deep links: `/?url=…&ts=…` opens straight into the raised view
+  - [x] 6.2 "Copy resurrection link" in the HUD
 
 - [ ] 7. Link-rot healer (impact feature)
   - [ ] 7.1 `/heal`: paste a live page URL; list its outbound links that are dead (reuse `checkVitals`)

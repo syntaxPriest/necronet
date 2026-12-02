@@ -1,0 +1,87 @@
+[tool] Creating task list: Implement task 6 'Shareable resurrections' in Necronet repo
+[tool] status: Completed
+[tool] Reading requirements.md:1, design.md:1, tasks.md:1
+[tool] status: Completed
+Now let me read the main page component:
+[tool] Reading page.tsx:1
+[tool] status: Completed
+[tool] Completing #1
+[tool] status: Completed
+Now I have everything I need. Let me work through all the changes:
+[tool] Editing requirements.md
+[tool] status: Completed
+[tool] Completing #2
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Completing #3
+[tool] status: Completed
+Now implement the deep links and copy link button in `page.tsx`. I'll make all the changes in one write:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now update the `raise` callback to sync the address bar, and also update the scrubber click handler later. First, `raise`:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now update the postMessage `nav` handler to sync the address bar when navigation happens inside the iframe:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now update `back()` to clear the address bar params:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now update the time scrubber's `onClick` to also sync the address bar:
+[tool] Editing page.tsx
+[tool] status: Completed
+The scrubber already calls `setFrameSrc` but that alone doesn't update `current` — `current` gets updated via the postMessage `nav` from the newly raised page, which already calls `history.replaceState`. So the address bar will update correctly via that path. But there's a brief window between the scrubber click and the postMessage where the URL could be stale. Let me update the scrubber click to also eagerly sync:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now add the Copy link button to the HUD and the `copyLink` handler. First the handler, right after `back`:
+[tool] Editing page.tsx
+[tool] status: Completed
+Now add the Copy link button to the HUD. It should go after the Graveyard button:
+[tool] Editing page.tsx
+[tool] status: Completed
+[tool] Completing #4, #5
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+Let me do a quick sanity check on the final state of `page.tsx` to make sure everything is consistent before writing the summary:
+[tool] Reading page.tsx:1-120
+[tool] status: Completed
+[tool] Reading page.tsx:121-240
+[tool] status: Completed
+[tool] Reading page.tsx:291-350
+[tool] status: Completed
+[tool] Reading page.tsx:351-420
+[tool] status: Completed
+[tool] Reading page.tsx:421-460
+[tool] status: Completed
+Everything looks correct. Let me mark the final tasks complete:
+[tool] Completing #7
+[tool] status: Completed
+---
+
+## Files changed
+
+**`.kiro/specs/necronet-core/requirements.md`**
+Added *Requirement 7: Shareable resurrections* (7 acceptance criteria in EARS style) covering deep-link boot, address-bar sync on raise/nav/scrub, the Copy link button, Copied feedback, and timestamp format validation.
+
+**`.kiro/specs/necronet-core/design.md`**
+Added a *Shareable resurrections* section documenting the three implementation pieces: the mount-time `useEffect` that reads `window.location.search`, the four `history.replaceState` call sites, and the `copied` state driving the HUD button.
+
+**`.kiro/specs/necronet-core/tasks.md`**
+Marked `6`, `6.1`, and `6.2` as `[x]`.
+
+**`app/page.tsx`** — all logic changes:
+
+| What | Where |
+|---|---|
+| `copied` state + `copiedTimer` ref | new state declarations |
+| Deep-link boot | new `useEffect(() => { … }, [])` reads `window.location.search`, validates `ts` with `/^\d{4,14}$/`, calls `raise()` directly |
+| Address bar sync on raise | inside `raise()`'s `setTimeout`, after `setPhase("raised")` |
+| Address bar sync on iframe nav | inside the `postMessage` `nav` handler, before the graveyard update |
+| Address bar sync on scrubber | scrubber button's `onClick`, alongside the `setFrameSrc` call |
+| Address bar cleared on back | `back()` calls `history.replaceState(null, "", "/")` |
+| `copyLink` handler | calls `navigator.clipboard.writeText(window.location.href)`, sets `copied` for 2 s |
+| Copy link button in HUD | after Graveyard button, shows `🔗 Copy link` / `🔗 Copied` |

@@ -56,8 +56,23 @@ export default function Necronet() {
   const modernAbort = useRef<AbortController | null>(null);
 
   const [rebornReady, setRebornReady] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => setGraves(loadGraves()), []);
+
+  // Deep link boot: /?url=<url>&ts=<ts> raises immediately on mount.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlParam = params.get("url");
+    const tsParam = params.get("ts");
+    if (urlParam && tsParam && /^\d{4,14}$/.test(tsParam)) {
+      raise({ ts: tsParam, original: urlParam, length: 0 });
+    }
+  // raise is stable (useCallback with no deps that change), but listing it
+  // would cause the effect to re-run on every render if raise were recreated.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Reborn needs a server-side API key; hide it entirely when there isn't one.
   useEffect(() => {
@@ -76,6 +91,7 @@ export default function Necronet() {
         setCurrent({ url: d.url, ts: d.ts, title: d.title ?? "" });
         if (d.autopsy) setAutopsy(d.autopsy);
         setErrors([]);
+        history.replaceState(null, "", `/?url=${encodeURIComponent(d.url)}&ts=${d.ts}`);
         setGraves((prev) => {
           const next = [{ url: d.url!, ts: d.ts!, title: d.title ?? "", at: Date.now() }, ...prev.filter((g) => !(g.url === d.url && g.ts === d.ts))];
           saveGraves(next);
@@ -141,6 +157,7 @@ export default function Necronet() {
     setTimeout(() => {
       setFrameSrc(`/api/raise?ts=${snap.ts}&url=${encodeURIComponent(snap.original)}`);
       setPhase("raised");
+      history.replaceState(null, "", `/?url=${encodeURIComponent(snap.original)}&ts=${snap.ts}`);
     }, 1400);
   }, []);
 
@@ -196,6 +213,15 @@ export default function Necronet() {
     setPhase(probe ? "diagnosed" : "idle");
     setFrameSrc("");
     setDrawer("none");
+    history.replaceState(null, "", "/");
+  };
+
+  const copyLink = () => {
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      setCopied(true);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
+    });
   };
 
   const repaired = autopsy
@@ -358,6 +384,10 @@ export default function Necronet() {
             <button className={`hud-btn ${drawer === "graves" ? "on" : ""}`} onClick={() => setDrawer(drawer === "graves" ? "none" : "graves")}>
               ⚰<span className="lbl">Graveyard</span>
             </button>
+            <span className="sep" />
+            <button className="hud-btn" onClick={copyLink} title="Copy resurrection link">
+              🔗<span className="lbl">{copied ? "Copied" : "Copy link"}</span>
+            </button>
           </nav>
 
           <aside className={`drawer right ${drawer === "autopsy" ? "open" : ""}`} aria-label="Autopsy report">
@@ -423,7 +453,11 @@ export default function Necronet() {
                       className={`bar ${list.length ? "has" : ""} ${current.ts.startsWith(y) ? "sel" : ""}`}
                       style={{ height: `${Math.max(10, (list.length / 12) * 100)}%` }}
                       title={y}
-                      onClick={() => list.length && setFrameSrc(`/api/raise?ts=${list[0].ts}&url=${encodeURIComponent(list[0].original)}`)}
+                      onClick={() => {
+                        if (!list.length) return;
+                        setFrameSrc(`/api/raise?ts=${list[0].ts}&url=${encodeURIComponent(list[0].original)}`);
+                        history.replaceState(null, "", `/?url=${encodeURIComponent(list[0].original)}&ts=${list[0].ts}`);
+                      }}
                     />
                   );
                 })}

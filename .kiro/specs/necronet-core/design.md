@@ -33,6 +33,16 @@ flowchart LR
 - **Rewrite to our own proxy, not to web.archive.org directly**: same-origin assets, CSS rewriting, SWF type fixes, and one place to add caching.
 - **Autopsy embedded in the injected runtime**: the sandboxed iframe can't expose response headers, so the page reports its own repairs on load.
 
+## Shareable resurrections
+
+Deep links and address-bar sync are handled entirely in `app/page.tsx` with no extra routes or server changes.
+
+**Deep link boot sequence:** A `useEffect(() => { … }, [])` runs once on mount and reads `window.location.search` directly, avoiding `useSearchParams` (which requires a Suspense boundary for static builds). If both `url` and `ts` are present and `ts` matches `/^\d{4,14}$/`, the effect calls `raise({ ts, original: url, length: 0 })` immediately, sending the app straight to `raising → raised` and bypassing the crypt and diagnosis screens.
+
+**Address bar sync:** `history.replaceState` is called in three places — after the postMessage `nav` handler updates `current`, after the time-scrubber fires a new `frameSrc`, and after `raise()` resolves — so the URL always reflects the visible capture. The address is kept as `/?url=<encoded-url>&ts=<ts>`. On `back()`, `history.replaceState` clears the params so the crypt URL (`/`) is restored.
+
+**Copy link button:** A `copied` boolean state drives a "Copy link" / "Copied" toggle in the HUD. Clicking it calls `navigator.clipboard.writeText(window.location.href)` and sets `copied` to `true`; a 2 s timeout resets it. The button only appears in the `raised` phase.
+
 ## Correctness properties (property-based tested)
 1. Every relative image resolves to `assetPath(ts, absolute)`.
 2. Page links go through raise; asset links go through asset.

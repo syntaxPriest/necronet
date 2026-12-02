@@ -50,3 +50,15 @@ Necronet lets anyone bring a dead website back to life from the Wayback Machine,
 2. The rebuild SHALL keep all real text, images and links, and SHALL NOT invent content.
 3. IF page text exceeds the input limit THEN the system SHALL say so in the rebuild instead of silently dropping it.
 4. IF no API key is configured THEN the system SHALL show a clear setup message.
+
+## Requirement 7: Shareable resurrections
+**User story:** As a visitor who has raised a page, I want to copy a direct link to that exact resurrection so that I can share it with someone who can open it without any manual steps.
+
+### Acceptance criteria
+1. WHEN the application loads with `url` and `ts` query parameters THEN the system SHALL raise that capture directly, skipping the crypt and diagnosis screens.
+2. WHEN the user raises a page THEN the system SHALL update the browser address bar to `/?url=<url>&ts=<ts>` using `history.replaceState`, without triggering a navigation.
+3. WHEN the user scrubs to a different year THEN the system SHALL update the address bar to reflect the new timestamp.
+4. WHEN the raised page posts a navigation message THEN the system SHALL update the address bar to reflect the new URL and timestamp.
+5. WHEN the user is in the raised view THEN the system SHALL show a "Copy link" button in the HUD.
+6. WHEN the user activates the "Copy link" button THEN the system SHALL copy the current resurrection URL to the clipboard and briefly show "Copied" feedback.
+7. The query parameters SHALL use the same format accepted by the raise endpoint: `ts` is 4–14 digits and `url` is an http(s) URL.
