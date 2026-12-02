@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Voice check on UI copy",
+  "description": "When UI files are saved, review user-facing strings against the product voice.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["app/page.tsx", "app/api/**/route.ts"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Review the user-facing strings changed in this file against the voice rules in .kiro/steering/product.md: short, dry, a little macabre, never cutesy, and errors that say plainly what happened. Suggest concrete rewrites only where a string breaks the rules."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "necronet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Raise dead websites from the Wayback Machine and make them work again.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test --experimental-strip-types lib/*.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0",
+    "cheerio": "^1.2.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "fast-check": "^4",
+    "typescript": "^5"
+  }
+}

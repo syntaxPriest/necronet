@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Keep Autopsy UI in sync",
+  "description": "When the Autopsy type changes, make sure the drawer shows every field.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["lib/rewrite.ts"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Compare the fields of the `Autopsy` type in lib/rewrite.ts with the <Organ> rows in the Autopsy drawer in app/page.tsx. Add a row for any field that's missing, using Necronet's dry, macabre voice (see .kiro/steering/product.md). Don't remove rows."
+  }
+}

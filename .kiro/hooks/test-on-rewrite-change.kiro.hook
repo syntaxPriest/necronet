@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Run reanimation tests",
+  "description": "When the rewrite engine or archive client changes, run the property-based tests and fix any failing property before continuing.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["lib/rewrite.ts", "lib/wayback.ts"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "lib/rewrite.ts or lib/wayback.ts just changed. Run `npm test`. If a property fails, read the fast-check counterexample, decide whether the code or the property is wrong (check against .kiro/specs/necronet-core/requirements.md), and fix it. If you added a new repair type, make sure it has an Autopsy counter, a row in the Autopsy drawer in app/page.tsx, and a property test."
+  }
+}
