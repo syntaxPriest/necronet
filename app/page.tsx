@@ -55,7 +55,17 @@ export default function Necronet() {
   const modernCache = useRef(new Map<string, string>());
   const modernAbort = useRef<AbortController | null>(null);
 
+  const [rebornReady, setRebornReady] = useState(false);
+
   useEffect(() => setGraves(loadGraves()), []);
+
+  // Reborn needs a server-side API key; hide it entirely when there isn't one.
+  useEffect(() => {
+    fetch("/api/modernize")
+      .then((r) => r.json())
+      .then((j: { enabled?: boolean }) => setRebornReady(!!j.enabled))
+      .catch(() => setRebornReady(false));
+  }, []);
 
   // Messages from inside the raised page (navigation + swallowed JS errors).
   useEffect(() => {
@@ -333,11 +343,15 @@ export default function Necronet() {
               <b>{current ? fmt(current.ts) : "…"}</b>
               {current?.url ?? "raising…"}
             </span>
-            <div className="seg">
-              <button className={`hud-btn ${mode === "original" ? "on" : ""}`} onClick={() => setMode("original")}>As it was</button>
-              <button className={`hud-btn ${mode === "modern" ? "on" : ""}`} onClick={goModern}>✦ Reborn</button>
-            </div>
-            <span className="sep" />
+            {rebornReady && (
+              <>
+                <div className="seg">
+                  <button className={`hud-btn ${mode === "original" ? "on" : ""}`} onClick={() => setMode("original")}>As it was</button>
+                  <button className={`hud-btn ${mode === "modern" ? "on" : ""}`} onClick={goModern}>✦ Reborn</button>
+                </div>
+                <span className="sep" />
+              </>
+            )}
             <button className={`hud-btn ${drawer === "autopsy" ? "on" : ""}`} onClick={() => setDrawer(drawer === "autopsy" ? "none" : "autopsy")}>
               ✚<span className="lbl">Autopsy{repaired ? ` · ${repaired}` : ""}</span>
             </button>

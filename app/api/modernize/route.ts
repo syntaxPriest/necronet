@@ -17,6 +17,11 @@ Rules:
 - Semantic HTML, alt text on images, readable contrast, works at phone width.
 - Start with a small fixed badge in the corner that reads "Raised by Necronet · originally captured <date>".`;
 
+// GET -> whether Reborn is configured on this server, so the UI can hide it when it isn't.
+export async function GET() {
+  return Response.json({ enabled: !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) });
+}
+
 // POST { url, ts } -> streams a rebuilt, modern version of the archived page as text/html.
 export async function POST(req: Request) {
   const { url: rawUrl, ts } = (await req.json().catch(() => ({}))) as { url?: string; ts?: string };

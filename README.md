@@ -4,7 +4,7 @@
 
 Paste a website that's gone. Necronet digs it out of the Internet Archive's Wayback Machine and stitches it back together: working images, stylesheets, frames, links that stay in the same year, swallowed JavaScript errors, `<blink>` tags that blink again, and Flash playing through [Ruffle](https://ruffle.rs).
 
-Then hit **✦ Reborn** and Claude rebuilds the page as a modern, responsive site, keeping every real word, image and link.
+Optionally, with an Anthropic API key on the server, **✦ Reborn** has Claude rebuild the page as a modern, responsive site, keeping every real word, image and link. Without a key the button stays hidden.
 
 Built for **Kiroween 2026** · Category: **Resurrection**.
 
@@ -17,7 +17,7 @@ Link rot is everywhere: a large share of the pages that existed a decade ago are
 - **Autopsy report:** honest counts of everything repaired, the text encoding, and the JS errors caught.
 - **Time scrubber:** jump the page across the years.
 - **Graveyard:** pages you've raised, saved in your browser.
-- **Reborn:** a streamed Claude rebuild that keeps the site's soul and invents nothing.
+- **Reborn (optional, needs a key):** a streamed Claude rebuild that keeps the site's soul and invents nothing.
 - **Isolation:** raised pages run in an opaque-origin sandbox and can't touch the app.
 
 ## Run it

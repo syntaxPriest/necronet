@@ -24,7 +24,7 @@ Keep third-party brand logos out of the thumbnail and title card. Use no copyrig
 | 0:40–1:10 | Raise → ritual → page alive. Open the Autopsy drawer | "Raise rewires every image, stylesheet, frame and link to the same moment in time, and the Autopsy shows every repair it made." |
 | 1:10–1:40 | Homestar Runner 2003, Flash playing | "Flash plays again through Ruffle. If the archive never kept the movie, Necronet says so instead of pretending." |
 | 1:40–2:05 | Time scrubber across years; click a link inside a raised page | "Links stay in the past. You can browse 2001 like it's 2001." |
-| 2:05–2:35 | Toggle ✦ Reborn, show the streamed rebuild | "Reborn rebuilds the dead page as a modern site with the original words and links." |
+| 2:05–2:35 | Graveyard drawer, then AltaVista 2000: search box shown disabled, links clickable | "Every page you raise is kept in your Graveyard. Forms are switched off honestly, because the servers behind them died years ago." |
 | 2:35–2:55 | Kiro: spec, hooks firing, a task being run | "Built with Kiro: [spec-driven tasks / hooks / steering, shown honestly]." |
 
 ## Kiro write-up skeleton
