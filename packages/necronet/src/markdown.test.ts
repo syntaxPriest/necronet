@@ -349,3 +349,8 @@ Visit https://github.com/syntaxPriest/necronet to contribute.
     links.some((l) => l.url === "https://github.com/syntaxPriest/necronet")
   );
 });
+
+test("extractMarkdownLinks skips links that already point at an archive", () => {
+  const md = "Old copy: [es6](https://web.archive.org/web/2024/http://es6-features.org/) and <https://archive.ph/abc>";
+  assert.deepStrictEqual(extractMarkdownLinks(md), []);
+});

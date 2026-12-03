@@ -49,6 +49,9 @@ test("isSoft404: deep link landing on a bare homepage", () => {
   assert.equal(isSoft404("https://a.com/", "https://a.com/"), false);
   assert.equal(isSoft404("https://a.com/old", "https://a.com/new"), false);
   assert.equal(isSoft404("https://a.com/x", "https://a.com/?lang=en"), false);
+  // A GitHub Pages project site moving to its own domain is a move, not a death.
+  assert.equal(isSoft404("https://user.github.io/Project", "https://project.org/"), false);
+  assert.equal(isSoft404("https://user.github.io/Project/docs/page", "https://project.org/"), true);
 });
 
 test("checkUrl against a live local server", async () => {

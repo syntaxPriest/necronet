@@ -48,7 +48,11 @@ export function isSoft404(requested, landed) {
     try {
         const a = new URL(requested);
         const b = new URL(landed);
-        const deep = a.pathname.replace(/\/+$/, "").length > 0;
+        let path = a.pathname.replace(/\/+$/, "");
+        // GitHub/GitLab project sites live at /<project>: that first folder is the site's home, not a deep page.
+        if (/\.(github|gitlab)\.io$/i.test(a.hostname))
+            path = path.split("/").slice(2).join("/");
+        const deep = path.length > 0;
         const home = b.pathname.replace(/\/+$/, "") === "" && !b.search;
         return deep && home;
     }

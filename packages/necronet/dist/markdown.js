@@ -15,6 +15,7 @@
  *   - Indented code blocks (4-space / tab indent, simplified)
  *   - Inline code spans (`...`)
  */
+import { isArchiveHost } from "./links.js";
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -47,6 +48,9 @@ function keep(url) {
     try {
         const parsed = new URL(url);
         if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+            return false;
+        // Already an archived copy: not a candidate for rot (same rule as HTML).
+        if (isArchiveHost(parsed.hostname))
             return false;
     }
     catch {

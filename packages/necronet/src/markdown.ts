@@ -16,7 +16,7 @@
  *   - Inline code spans (`...`)
  */
 
-import type { LinkRef } from "./links.ts";
+import { isArchiveHost, type LinkRef } from "./links.ts";
 
 export type { LinkRef };
 
@@ -55,6 +55,8 @@ function keep(url: string): boolean {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+    // Already an archived copy: not a candidate for rot (same rule as HTML).
+    if (isArchiveHost(parsed.hostname)) return false;
   } catch {
     return false;
   }

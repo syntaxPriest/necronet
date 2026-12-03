@@ -9,6 +9,7 @@ export interface LinkRef {
     line: number;
     kind: "html" | "markdown";
 }
+export declare function isArchiveHost(hostname: string): boolean;
 /**
  * Returns true when the URL's host should be silently skipped:
  * localhost, private IPv4 ranges, IPv6 loopback, .local/.test/.example TLDs,

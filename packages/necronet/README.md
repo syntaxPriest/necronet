@@ -3,20 +3,27 @@
 **Every dead link deserves a second life.** Find the dead links in your docs, README and built site, and replace each one with its Wayback Machine copy.
 
 ```bash
-npx necronet scan .
+npm install -g https://github.com/syntaxPriest/necronet/raw/main/packages/necronet/necronet-0.1.0.tgz
+necronet scan .
 ```
+
+Or run it once without installing: `npx https://github.com/syntaxPriest/necronet/raw/main/packages/necronet/necronet-0.1.0.tgz scan .`
 
 ```
   necronet · checking the pulse of every link
 
   ✕ dead         http://www.geocities.com/Area51/Vault/3997/
-                 Domain is gone: DNS has no record of it · docs/history.md:12
-                 ↳ raised 2009-10-26  https://web.archive.org/web/20091026.../http://www.geocities.com/Area51/Vault/3997/
-  ? unconfirmed  https://slow.example.org/report.pdf
-                 No answer before the timeout · README.md:40
+                 Now just redirects to the homepage of www.yahoo.com · README.md:3
+                 ↳ raised 2001-05-18  https://web.archive.org/web/20010518190106/http://www.geocities.com:80/Area51/Vault/3997/
+  ✕ dead         https://www.netscape.com/newsref/pr/newsrelease558.html
+                 Now just redirects to the homepage of www.aol.com · docs/guide.md:1
+                 ↳ raised 2002-02-10  https://web.archive.org/web/20020210154903/http://www.netscape.com:80/newsref/pr/newsrelease558.html
+  ✕ dead         https://httpbin.org/status/404
+                 Flatlined with HTTP 404 · docs/guide.md:2
+                 ↳ the archive never kept a copy
 
-  84 checked · 82 alive · 1 dead · 1 unconfirmed · 6.2s
-  Run with --fix to replace 1 dead link with archived copies.
+  5 checked · 2 alive · 3 dead · 0 unconfirmed · 6.2s
+  Run with --fix to replace 2 dead links with archived copies.
 ```
 
 ## Why it's trustworthy in CI

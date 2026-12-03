@@ -13,7 +13,7 @@ const ARCHIVE_HOSTS = new Set([
     "archive.today",
     "archive.ph",
 ]);
-function isArchiveHost(hostname) {
+export function isArchiveHost(hostname) {
     return ARCHIVE_HOSTS.has(hostname) || hostname.endsWith(".archive.org");
 }
 // ---------------------------------------------------------------------------

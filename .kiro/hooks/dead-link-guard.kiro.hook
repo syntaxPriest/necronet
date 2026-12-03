@@ -9,6 +9,6 @@
   },
   "then": {
     "type": "askAgent",
-    "prompt": "A doc with links was just saved. Check its links with Necronet: use the necronet MCP server's scan_links tool on the saved file if it is available, otherwise run `node packages/necronet/dist/bin.js scan <file>` (or `npx necronet scan <file>`). If any link is dead, list each one with its line and the archived copy Necronet found, and ask before replacing them (fix_dead_links with dryRun false, or `--fix`). Never replace links reported as unconfirmed; a timeout is not a death certificate."
+    "prompt": "A doc with links was just saved. Check its links with Necronet: use the necronet MCP server's scan_links tool on the saved file if it is available, otherwise run `node packages/necronet/dist/bin.js scan <file>`. If any link is dead, list each one with its line and the archived copy Necronet found, and ask before replacing them (fix_dead_links with dryRun false, or `--fix`). Never replace links reported as unconfirmed; a timeout is not a death certificate."
   }
 }

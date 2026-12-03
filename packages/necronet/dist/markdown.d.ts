@@ -15,7 +15,7 @@
  *   - Indented code blocks (4-space / tab indent, simplified)
  *   - Inline code spans (`...`)
  */
-import type { LinkRef } from "./links.ts";
+import { type LinkRef } from "./links.ts";
 export type { LinkRef };
 export declare function stripCodeSpans(line: string): string;
 export interface FenceState {
