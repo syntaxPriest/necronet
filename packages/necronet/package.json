@@ -1,0 +1,22 @@
+{
+  "name": "necronet",
+  "version": "0.1.0",
+  "description": "Find dead links in your project and repair them with Wayback Machine copies. CLI, CI check and JS API.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "necronet": "dist/bin.js" },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "files": ["dist", "README.md", "LICENSE"],
+  "engines": { "node": ">=20" },
+  "keywords": ["link-rot", "dead-links", "broken-links", "wayback-machine", "internet-archive", "cli", "ci"],
+  "repository": { "type": "git", "url": "https://github.com/syntaxPriest/necronet", "directory": "packages/necronet" },
+  "homepage": "https://necronet-nu.vercel.app",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/bin.js",
+    "test": "node --test --experimental-strip-types src/*.test.ts"
+  },
+  "dependencies": { "cheerio": "^1.2.0" },
+  "devDependencies": { "@types/node": "^24", "fast-check": "^4", "typescript": "^5" }
+}

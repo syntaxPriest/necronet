@@ -1,0 +1,34 @@
+name: "Necronet link check"
+description: "Find dead links in your docs and site, and get their Wayback Machine replacements."
+author: "Necronet"
+branding:
+  icon: "activity"
+  color: "red"
+inputs:
+  paths:
+    description: "Space-separated files, folders or URLs to scan"
+    required: false
+    default: "."
+  args:
+    description: "Extra flags, e.g. --ignore twitter\\.com --timeout 15000"
+    required: false
+    default: ""
+  fail-on-dead:
+    description: "Fail the job when dead links are found"
+    required: false
+    default: "true"
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+    - name: Install necronet
+      shell: bash
+      run: npm install --omit=dev --no-audit --no-fund --prefix "${{ github.action_path }}" >/dev/null
+    - name: Scan links
+      shell: bash
+      run: |
+        CI_FLAG=""
+        if [ "${{ inputs.fail-on-dead }}" = "true" ]; then CI_FLAG="--ci"; fi
+        node "${{ github.action_path }}/dist/bin.js" scan ${{ inputs.paths }} $CI_FLAG ${{ inputs.args }}

@@ -1,0 +1,6 @@
+{
+  "name": "necronet-extension-test",
+  "private": true,
+  "scripts": { "test": "node extension.test.js" },
+  "devDependencies": { "playwright-core": "1.65.2" }
+}

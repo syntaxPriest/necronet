@@ -79,3 +79,19 @@ Necronet lets anyone bring a dead website back to life from the Wayback Machine,
 5. WHEN the user is in the raised view THEN the system SHALL show a "Copy link" button in the HUD.
 6. WHEN the user activates the "Copy link" button THEN the system SHALL copy the current resurrection URL to the clipboard and briefly show "Copied" feedback.
 7. The query parameters SHALL use the same format accepted by the raise endpoint: `ts` is 4–14 digits and `url` is an http(s) URL.
+
+## Requirement 9: Developer SDK
+**User story:** As a developer, I want to run `npx necronet scan` against my project's built HTML, Markdown docs and README to find dead outbound links, and use `--fix` to rewrite them to Wayback Machine copies automatically, so that I can keep my documentation accurate without manually checking every URL.
+
+### Acceptance criteria
+1. WHEN the user runs `necronet scan <paths…>` THEN the system SHALL discover and scan every `.html`, `.htm`, `.md` and `.mdx` file under each path, recursing into subdirectories but skipping `node_modules`, `.git`, and any directory whose name starts with `.`.
+2. WHEN a path argument is a URL (`http://` or `https://`) THEN the system SHALL fetch the page at that URL and extract its outbound links.
+3. WHEN scanning a file THEN the system SHALL report each extracted link with its source file path and 1-based line number.
+4. WHEN extracting links THEN the system SHALL skip links whose host is `localhost`, `127.x.x.x`, any address in the RFC-1918 private ranges (`10.x`, `172.16–31.x`, `192.168.x`), `::1`, any hostname ending in `.local` or `.test`, any hostname ending in `.example`, and `example.com`, `example.org`, `example.net`.
+5. WHEN the user passes one or more `--ignore <pattern>` options THEN the system SHALL skip any URL that matches the supplied glob or substring pattern, in addition to the built-in ignores.
+6. WHEN checking a link THEN the system SHALL apply the same vitality rules as the healer: HTTP responses with status 401, 403, 429, or 999 and network errors whose server did answer count as alive (guarded); timeouts count as unconfirmed and are never classified as dead; a link is dead only when the failure is definite (DNS gone, connection refused, or an HTTP error whose server sent a clear error response).
+7. WHEN the scan completes THEN the system SHALL report each link's verdict as one of: `alive`, `dead`, or `unconfirmed`.
+8. WHEN the user runs with `--fix` THEN the system SHALL rewrite each confirmed-dead link in-place to the nearest Wayback Machine capture URL, modifying only link targets in HTML attribute values (`href`, `src`) and Markdown link targets, image targets, autolinks, reference definitions, and bare URLs — never text inside Markdown fenced code blocks (``` or ~~~), indented code blocks, or inline `code spans`.
+9. WHEN applying a fix THEN the system SHALL match the URL exactly and SHALL NOT replace a URL that is a prefix of a longer URL (`https://a.com/x` must not alter `https://a.com/xyz`).
+10. WHEN the user runs with `--ci` THEN the system SHALL exit with code `0` if no dead links were found, code `1` if any dead links were found, and code `2` on a usage or configuration error.
+11. WHEN the user runs with `--json` THEN the system SHALL write a JSON array to stdout, each entry containing `url`, `file`, `line`, `kind`, and `verdict` (`"alive"` | `"dead"` | `"unconfirmed"`), plus `archiveUrl` (string | null) for dead entries.

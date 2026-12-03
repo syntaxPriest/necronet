@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkVitals, nearestGoodCapture, normalizeUrl } from "@/lib/wayback";
 import { extractLinks } from "@/lib/heal";
+import { extractMarkdownLinks } from "@/lib/markdown-links";
 
 export const runtime = "nodejs";
 
@@ -53,6 +54,7 @@ export async function GET(req: Request) {
   // Fetch the target page.
   let html: string;
   let finalUrl: string;
+  let contentType = "";
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
@@ -73,7 +75,7 @@ export async function GET(req: Request) {
       );
     }
     const ct = res.headers.get("content-type") ?? "";
-    if (!ct.includes("text/html") && !ct.includes("text/plain") && ct !== "") {
+    if (!ct.includes("text/html") && !ct.includes("text/plain") && !ct.includes("markdown") && ct !== "") {
       return NextResponse.json(
         { error: `The URL returned ${ct}, not an HTML page.` },
         { status: 422 },
@@ -81,6 +83,7 @@ export async function GET(req: Request) {
     }
     html = await res.text();
     finalUrl = res.url || url;
+    contentType = ct;
   } catch (err) {
     const e = err as { name?: string; cause?: { code?: string } };
     const code = e.cause?.code ?? "";
@@ -93,7 +96,11 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: `Could not reach the page: ${code || e.name || "unknown error"}` }, { status: 502 });
   }
 
-  const links = extractLinks(html, finalUrl, LINK_CAP);
+  // READMEs and docs: a raw Markdown file has no <a> tags, so read its Markdown links instead.
+  const isMarkdown = /\.(md|mdx|markdown)(\?|$)/i.test(new URL(finalUrl).pathname) || /markdown/i.test(contentType);
+  const links = isMarkdown
+    ? extractMarkdownLinks(html, { cap: LINK_CAP, skipHosts: ["github.com"] })
+    : extractLinks(html, finalUrl, LINK_CAP);
   if (!links.length) {
     return NextResponse.json({ scanned: 0, live: 0, dead: [], uncertain: [] } satisfies HealResult);
   }

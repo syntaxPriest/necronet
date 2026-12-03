@@ -1,8 +1,17 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DeadLink, HealResult } from "@/app/api/heal/route";
-import { ArrowDownTrayIcon, BoltIcon, ChevronDownIcon, ChevronRightIcon, HeartIcon } from "@heroicons/react/20/solid";
+import { normalizeUrl } from "@/lib/wayback";
+import {
+  ArrowDownTrayIcon,
+  BoltIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  ClipboardDocumentIcon,
+  HeartIcon,
+} from "@heroicons/react/20/solid";
 
 // Wikipedia articles with plenty of dead citations. Checked 2026-12-02.
 const EXAMPLES = [
@@ -11,6 +20,18 @@ const EXAMPLES = [
 ];
 
 type Phase = "idle" | "scanning" | "done" | "error";
+
+const SITE = "https://necronet-nu.vercel.app";
+
+/** A GitHub repo's badge counts its README; anything else counts the page itself. */
+function badgeQuery(url: string) {
+  const repo = url.match(/^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9-]+\/[A-Za-z0-9._-]+?)(?:\.git)?\/?$/)?.[1];
+  return repo ? `repo=${repo}` : `url=${encodeURIComponent(url)}`;
+}
+
+function badgeMarkdown(url: string) {
+  return `[![dead links](${SITE}/api/badge?${badgeQuery(url)})](${SITE}/heal?url=${encodeURIComponent(url)})`;
+}
 
 const CAUSE_LABELS: Record<string, string> = {
   "http-error": "HTTP error",
@@ -54,6 +75,45 @@ function exportMarkdown(dead: DeadLink[]) {
     })
     .join("\n");
   downloadBlob(header + rows, "dead-links.md", "text/markdown");
+}
+
+function BadgeSection({ url }: { url: string }) {
+  const [copied, setCopied] = useState(false);
+  const snippet = badgeMarkdown(url);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(snippet);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Clipboard blocked: the snippet is selectable, so the user can still copy it by hand.
+    }
+  }
+
+  return (
+    <section className="heal-badge" aria-labelledby="heal-badge-title">
+      <div className="heal-badge-head">
+        <div>
+          <h2 id="heal-badge-title" className="heal-badge-title">Add a badge</h2>
+          <p className="heal-badge-desc">A death count for your README. Rechecked every few hours.</p>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          className="heal-badge-preview"
+          src={`/api/badge?${badgeQuery(url)}`}
+          alt="Dead link badge preview"
+          height={20}
+        />
+      </div>
+      <div className="heal-badge-code">
+        <code>{snippet}</code>
+        <button className="ghost-btn heal-badge-copy" onClick={copy} aria-live="polite">
+          {copied ? <><CheckIcon className="ico" aria-hidden />Copied</> : <><ClipboardDocumentIcon className="ico" aria-hidden />Copy</>}
+        </button>
+      </div>
+    </section>
+  );
 }
 
 function DeadLinksTable({ links }: { links: DeadLink[] }) {
@@ -108,6 +168,7 @@ export default function HealPage() {
   const [result, setResult] = useState<HealResult | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [uncertainOpen, setUncertainOpen] = useState(false);
+  const [scannedUrl, setScannedUrl] = useState("");
 
   const scan = useCallback(async (raw: string) => {
     const target = raw.trim();
@@ -116,6 +177,7 @@ export default function HealPage() {
     setResult(null);
     setErrorMsg("");
     setUncertainOpen(false);
+    setScannedUrl(normalizeUrl(target) ?? target);
     try {
       const res = await fetch(`/api/heal?url=${encodeURIComponent(target)}`);
       const data = (await res.json()) as HealResult & { error?: string };
@@ -131,6 +193,17 @@ export default function HealPage() {
       setPhase("error");
     }
   }, []);
+
+  // /heal?url=... (where README badges point) starts the scan on arrival.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoStarted.current) return;
+    autoStarted.current = true;
+    const fromQuery = new URLSearchParams(window.location.search).get("url")?.trim();
+    if (!fromQuery) return;
+    setInput(fromQuery);
+    scan(fromQuery);
+  }, [scan]);
 
   const uncertain = result?.uncertain ?? [];
 
@@ -273,6 +346,8 @@ export default function HealPage() {
                 {uncertainOpen && <DeadLinksTable links={uncertain} />}
               </div>
             )}
+
+            {scannedUrl && <BadgeSection url={scannedUrl} />}
           </div>
         )}
       </div>

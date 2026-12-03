@@ -1,0 +1,90 @@
+[tool] Creating task list: Task 11: Developer SDK for Necronet - spec + pure modules...
+[tool] status: Completed
+[tool] Reading requirements.md:1, design.md:1, tasks.md:1
+[tool] status: Completed
+Now let me read the package.json and tsconfig.json for the necronet package, and check what's already in the packages directory:
+[tool] Reading listing packages, package.json:1, tsconfig.json:1
+[tool] status: Completed
+Now I have everything I need. Let me proceed with writing all the files.
+[tool] Completing #1
+[tool] status: Completed
+Now I'll write all three spec files, then the source files. Starting with the spec updates:
+[tool] Editing requirements.md
+[tool] status: Completed
+[tool] Completing #2
+[tool] status: Completed
+Now add the Developer SDK design section to design.md:
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Completing #3
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Completing #4
+[tool] status: Completed
+Spec done. Now implementing the pure modules. Starting with `links.ts`:
+[tool] Creating links.ts
+[tool] status: Completed
+[tool] Completing #5
+[tool] status: Completed
+[tool] Creating markdown.ts
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+[tool] Creating fix.ts
+[tool] status: Completed
+[tool] Completing #7
+[tool] status: Completed
+Now the test files. Starting with links.test.ts:
+[tool] Creating links.test.ts
+[tool] status: Completed
+[tool] Completing #8
+[tool] status: Completed
+Now markdown.test.ts:
+[tool] Creating markdown.test.ts
+[tool] status: Completed
+[tool] Completing #9
+[tool] status: Completed
+Finally, fix.test.ts:
+[tool] Creating fix.test.ts
+[tool] status: Completed
+[tool] Completing #10
+[tool] status: Completed
+All files are written. Here's what was produced:
+
+---
+
+## Summary
+
+### Spec (task 11.1)
+
+**`requirements.md`** — added Requirement 9 (Developer SDK) with 11 EARS-form acceptance criteria covering file/directory scanning, URL scanning, file+line reporting, ignore rules (private IPs, localhost, example domains, `--ignore` patterns), vitality verdicts using the same guarded/dead/unconfirmed logic as the healer, `--fix` rewriting that never touches code blocks, exact-match-only replacement, `--ci` exit codes (0/1/2), and `--json` output.
+
+**`design.md`** — added a "Developer SDK" section with the full module layout, data types (`LinkRef`, `Verdict`, `CheckedLink`), detailed specs for each of the three modules written now (`links.ts`, `markdown.ts`, `fix.ts`) and each of the four to follow (`check.ts`, `archive.ts`, `scan.ts`, `cli.ts`), plus the correctness properties tested in each test file.
+
+**`tasks.md`** — added task 11 with seven subtasks (11.1–11.7); 11.1–11.3 are ticked.
+
+---
+
+### Pure modules (tasks 11.2 and 11.3)
+
+**`src/links.ts`**
+- `LinkRef` type (url, file, line, kind)
+- `extractHtmlLinks(html, { base?, file? })`: cheerio with `sourceCodeLocationInfo`, walks `<a href>`, `<img src>`, `<script src>`, `<link href>`, `<iframe src>`, `<source src/srcset>`, resolves relative URLs against base, skips ignored schemes, archive hosts, and ignored hosts; computes 1-based line numbers from cheerio's source location
+- `isIgnoredHost(url, extraPatterns?)`: covers localhost, `127.*`, `10.*`, `192.168.*`, `172.16-31.*`, `::1`, `.local`/`.test`/`.example` TLDs, and `example.com/org/net`
+
+**`src/markdown.ts`**
+- `extractMarkdownLinks(md, file?)`: line-by-line parser with a fenced-block state machine (backtick and tilde fences), indented code detection, inline code span stripping (placeholder technique preserving offsets), and extraction of inline links, images, angle autolinks, reference definitions, and bare URLs with trailing punctuation stripping and paren-balancing
+
+**`src/fix.ts`**
+- `applyFixes(source, kind, replacements)`: HTML mode uses cheerio to rewrite only href/src attribute values exactly; Markdown mode uses the same fence state machine and rewrites inline links, images, angle autolinks, reference definitions, and bare URLs — never inside code blocks or code spans; exact-match enforced via negative lookahead in the bare-URL case to avoid prefix corruption
+
+---
+
+### Tests
+
+**`src/links.test.ts`** — 5 property tests + 15 example tests (490 lines of test coverage)
+
+**`src/markdown.test.ts`** — 5 property tests + 24 example tests including a real-world README snippet
+
+**`src/fix.test.ts`** — 7 property tests (including 2 for idempotency and 2 for archive-URL round-trip) + 16 example tests covering every rewrite target and edge case

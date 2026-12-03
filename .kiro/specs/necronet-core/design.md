@@ -185,3 +185,148 @@ Old pages used `<bgsound src="x.mid">`, `<embed src="x.mid">`, and `<object data
 
 **CDN pin:** `https://cdn.jsdelivr.net/combine/npm/tone@14.7.58,npm/@magenta/music@1.23.1/es6/core.js,npm/focus-visible@5,npm/html-midi-player@1.5.0`
 **Soundfont:** `https://storage.googleapis.com/magentadata/js/soundfonts/sgm_plus`
+
+## Developer SDK (`packages/necronet`)
+
+A standalone npm package — `necronet` — that lets any project scan its own files and URLs for dead outbound links, fix them in-place, and fail CI when rot is found. It has no dependency on Next.js and no network access in its pure modules.
+
+```
+packages/necronet/src/
+  links.ts       extract links from HTML (cheerio) with file + line numbers   ← task 11.2
+  markdown.ts    extract links from Markdown with file + line numbers          ← task 11.2
+  fix.ts         rewrite dead URLs in HTML and Markdown sources                ← task 11.3
+  check.ts       vitality checker: HTTP probe + guarded/dead/unconfirmed       ← task 11.4
+  archive.ts     nearest Wayback capture lookup                                ← task 11.4
+  scan.ts        file-system + URL crawler; orchestrates check + archive       ← task 11.5
+  cli.ts         `necronet scan` CLI, --fix, --ci, --json                      ← task 11.5
+  index.ts       public JS API re-exports                                      ← task 11.5
+```
+
+### Data types
+
+```ts
+/** A link found in a source file or fetched page. */
+export interface LinkRef {
+  url: string;
+  file?: string;   // source file path, absent for URL scans
+  line: number;    // 1-based line number in the source
+  kind: "html" | "markdown";
+}
+
+/** The verdict for a single link after a network check. */
+export type Verdict = "alive" | "dead" | "unconfirmed";
+
+/** A checked link, ready for --json output. */
+export interface CheckedLink extends LinkRef {
+  verdict: Verdict;
+  archiveUrl: string | null;  // non-null only when verdict === "dead"
+}
+```
+
+### `src/links.ts` — HTML link extraction
+
+`extractHtmlLinks(html: string, opts: { base?: string; file?: string }): LinkRef[]`
+
+Uses cheerio with `sourceCodeLocationInfo: true` to parse the HTML and walk every element that carries a URL attribute:
+
+| Element | Attribute |
+|---|---|
+| `<a>` | `href` |
+| `<img>` | `src` |
+| `<script>` | `src` |
+| `<link>` | `href` |
+| `<iframe>` | `src` |
+| `<source>` | `src` and `srcset` (first token) |
+
+Rules:
+- Skip `javascript:`, `mailto:`, `tel:`, `data:`, and bare `#` values.
+- Skip URLs whose host is in `web.archive.org`, `archive.org`, `archive.today`, `archive.ph` — already archived.
+- If `opts.base` is provided, resolve relative URLs against it; for absolute URLs keep the original text exactly as written in the source (trimmed). `new URL()` is used only for validation, not to normalise. This matters because `--fix` looks up these exact strings in the source file; normalising (e.g. `new URL("http://a.aa").href` → `"http://a.aa/"`) would break the lookup.
+- After resolution/validation, skip anything that is not `http:` or `https:`.
+- **Do not** apply `isIgnoredHost` inside the extractor. Filtering localhost / private IPs / example.com is the scanner's job (`scan.ts` calls `isIgnoredHost` and counts ignored links separately). Filtering inside the extractor would prevent the scanner from correctly counting ignored links and would cause example-based tests (which often use `example.com`) to return 0 results.
+- Compute the 1-based line number from the element's `startLine` in the source location info; fall back to searching the raw HTML text for the attribute value if source location is unavailable.
+- Deduplicate by `(url, line)` — not by `url` alone — so the scanner can list every distinct `file:line` occurrence. The same URL on two different lines produces two entries.
+
+`isIgnoredHost(url: string, extraPatterns?: RegExp[]): boolean`
+
+Returns `true` for:
+- `localhost` (exact)
+- IPv4: `127.*`, `10.*`, `192.168.*`, `172.16–31.*`
+- IPv6: `::1`, `[::1]`
+- Hostname suffixes: `.local`, `.test`, `.example`
+- Exact domains: `example.com`, `example.org`, `example.net`
+- Any URL matching a supplied `extraPatterns` RegExp
+
+This function is exported for use by `scan.ts`; it is **not** called inside `extractHtmlLinks`.
+
+### `src/markdown.ts` — Markdown link extraction
+
+`extractMarkdownLinks(md: string, file?: string): LinkRef[]`
+
+Parses the Markdown source line by line, tracking fenced/indented code block state to skip code entirely. Extracts from:
+
+| Pattern | Example |
+|---|---|
+| Inline link | `[text](url "optional title")` |
+| Inline image | `![alt](url)` |
+| Angle autolink | `<https://example.com>` |
+| Reference definition | `[id]: url "optional title"` |
+| Bare HTTPS URL | `https://example.com/path` in prose |
+
+Bare URL rules:
+- Match `https?://[^\s<>"')]+` in prose.
+- Strip trailing punctuation: `,` `.` `;` `:` `!` `?`.
+- Strip a trailing `)` if the URL contains no unmatched `(` (balancing rule).
+- Never extract from inside a code span (`` ` … ` ``).
+
+Code-skip rules:
+- Fenced block: a line starting with ` ``` ` or `~~~` (with optional info string) opens a fence; the same or longer fence closes it.
+- Indented block: a line starting with 4+ spaces or a tab that is not inside a list item. (Simplified: skip lines that begin with `\t` or 4 spaces when not in a list context.)
+- Inline code span: strip all `` `…` `` spans from a line before scanning for bare URLs or inline links.
+
+All results are deduplicated per (url, line) pair before returning. `isIgnoredHost` is applied to filter out ignored domains.
+
+### `src/fix.ts` — in-place URL rewriting
+
+`applyFixes(source: string, kind: "html" | "markdown", replacements: Map<string, string>): { output: string; changed: number }`
+
+`replacements` maps a dead URL to its Wayback Machine replacement URL.
+
+**HTML mode:** Reparse with cheerio (source location on). For each element+attribute pair from `extractHtmlLinks`, if the attribute value (after stripping leading/trailing whitespace) exactly matches a key in `replacements`, update the attribute value. Serialise back with cheerio's `$.html()`. Never touch text content, never touch `javascript:` values, never make a partial match.
+
+**Markdown mode:** Process line by line, maintaining the same fenced/indented code block state machine as `extractMarkdownLinks`. For lines outside any code block:
+1. Strip inline code spans to a placeholder before scanning.
+2. For each replacement `(dead → archive)`:
+   - Replace in inline links: `](dead)` → `](archive)` and `](dead "title")` → `](archive "title")`.
+   - Replace in image links: `](dead)` → `](archive)` same as above.
+   - Replace in angle autolinks: `<dead>` → `<archive>`.
+   - Replace in reference definitions: `[id]: dead` → `[id]: archive` (at line start).
+   - Replace bare URLs: match the dead URL as a whole word (not a prefix) using the regex `(?<![(/\["])dead_escaped(?![^)\s"'])` where `dead_escaped` is the URL with special characters escaped.
+3. Restore inline code spans from placeholders.
+4. Never modify lines inside a code block.
+
+The return value includes the transformed string and a count of replacements made.
+
+### Correctness properties (property-based tested in task 11.2 and 11.3)
+
+**`src/links.test.ts`**
+1. Every URL returned by `extractHtmlLinks` appears as an attribute value in the source HTML.
+2. `isIgnoredHost` returns `true` for every IPv4 address in `10.0.0.0/8`, `192.168.0.0/16`, and `172.16.0.0/12`.
+3. `isIgnoredHost` returns `false` for arbitrary public hostnames generated by fast-check.
+4. No URL extracted from HTML has a `javascript:`, `mailto:`, `tel:`, or `data:` scheme.
+5. Parsing HTML twice yields the same result (idempotency of extraction).
+
+**`src/markdown.test.ts`**
+1. Every URL returned by `extractMarkdownLinks` appears verbatim in the source Markdown.
+2. No URL extracted from Markdown is sourced from inside a fenced code block (triple-backtick or tilde).
+3. No URL extracted from Markdown is sourced from inside an inline code span.
+4. `extractMarkdownLinks` on a string with no URLs returns an empty array.
+5. All returned line numbers are ≥ 1 and ≤ the number of lines in the source.
+
+**`src/fix.test.ts`**
+1. `applyFixes` with an empty replacements map returns the source unchanged and `changed === 0`.
+2. `applyFixes` never modifies text inside a Markdown fenced code block, even when the block contains a URL that is a key in `replacements`.
+3. `applyFixes` never modifies text inside a Markdown inline code span.
+4. After `applyFixes`, extracting links from the output yields the archive URL, not the dead URL, for every replaced entry.
+5. A URL that is a strict prefix of another URL in the source is never partially replaced (`https://a.com/x` does not alter `https://a.com/xyz`).
+6. `applyFixes` on the same input twice with the same map is idempotent (applying the archive URL again does not corrupt anything, since archive URLs are not keys in the map).

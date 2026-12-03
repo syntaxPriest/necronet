@@ -1,0 +1,22 @@
+{
+  "name": "necronet-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for Necronet: find dead links, raise them from the Wayback Machine, and patch them in place.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "necronet-mcp": "dist/index.js" },
+  "main": "dist/index.js",
+  "files": ["dist", "README.md"],
+  "engines": { "node": ">=22.6" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/index.js",
+    "start": "node --experimental-strip-types dist/index.js",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "necronet": "file:../necronet",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": { "@types/node": "^24", "typescript": "^5" }
+}

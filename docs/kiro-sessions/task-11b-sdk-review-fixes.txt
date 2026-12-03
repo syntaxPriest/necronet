@@ -1,0 +1,184 @@
+[tool] Creating task list: Fix 26 failing tests in packages/necronet/src/{links,mark...
+[tool] status: Completed
+Let me read all the relevant files first.
+[tool] Finding packages/necronet/src/**/*.ts
+[tool] Finding .kiro/specs/necronet-core/design.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading links.ts:1, links.test.ts:1, markdown.ts:1, markdown.test.ts:1, fix.ts:1, fix.test.ts:1, scan.ts:1
+[tool] status: Completed
+Now I have a thorough picture. Let me read the design.md file and also check what `tsconfig.json` looks like for the package.
+[tool] Reading design.md:2-51, tsconfig.json:1
+[tool] status: Completed
+[tool] Reading design.md:51
+[tool] status: Completed
+[tool] Completing #1
+[tool] status: Completed
+Now I have a complete picture. Let me fix all the files. I'll start with `links.ts`:
+
+**Fix 1 — links.ts:**
+- Remove `isIgnoredHost` call from `extractHtmlLinks` (keep it for `localhost`/private IPs but NOT as a filter here — wait, re-reading the spec: "Extractors must NOT filter ignored hosts. ... Filtering localhost/private IPs/example.com is the scanner's job." So remove ALL `isIgnoredHost` filtering from extractHtmlLinks)
+- Keep original URL text, not `new URL().href` normalized form. Only use `new URL()` to validate, but keep the raw string.
+- Dedupe by `(url, line)` not by `url` alone
+- Fix TypeScript: `cheerio.AnyNode` → local structural type
+[tool] Creating links.ts
+[tool] status: Completed
+[tool] Completing #2, #5
+[tool] status: Completed
+Now fix `markdown.ts`. The key changes:
+- Remove `isIgnoredHost` from `keep()` — extractors must not filter ignored hosts
+- Dedup by `(url, line)` already correct, just need to remove the ignored host check
+[tool] Editing markdown.ts
+[tool] status: Completed
+[tool] status: Failed
+[tool] Editing markdown.ts
+[tool] status: Completed
+Now look at the test failures for markdown tests carefully. The tests for `skips localhost`, `skips private IPs`, `skips example.com/org/net`, and `skips .local/.test/.example TLDs` expect 0 results, but we just removed isIgnoredHost from the extractor. These tests are testing the **scanner's** behavior, but they're in the **extractor's** test file. These tests need to be updated — either removed or updated to reflect that the extractor no longer filters. But the instructions say to only fix a test where "the test itself is wrong, e.g. a fast-check generator producing URLs containing spaces". The example.com tests in `links.test.ts` and `markdown.test.ts` that skip localhost/private IPs/example.com... let me re-read the failing test list carefully.
+
+Looking at the failing tests:
+- `extractHtmlLinks extracts anchor href` — uses `https://example.com/page` and expects 1 result, but current code filters it → will be fixed by removing isIgnoredHost
+- `extractMarkdownLinks extracts inline link` — uses `https://example.com/page` and expects 1 result → fixed
+- etc.
+
+But the tests like `extractHtmlLinks skips localhost`, `extractHtmlLinks skips private IPs`, etc. — these are **not** in the failing list! They pass currently because we still have `isIgnoredHost` for private IPs. Let me recheck:
+
+Looking at the failing tests: none of `extractHtmlLinks skips localhost`, `extractHtmlLinks skips private IPs`, etc. are in the failures. They currently pass. But if I remove `isIgnoredHost` from `extractHtmlLinks`, these will now FAIL.
+
+Wait — re-reading the task: "Extractors must NOT filter ignored hosts. extractHtmlLinks and extractMarkdownLinks return every http(s) link (still skipping archive hosts and non-http schemes)."
+
+So these "skips" tests are wrong per the design corrections. But the instructions also say "only fix a test where the test itself is wrong, e.g. a fast-check generator producing URLs containing spaces". These tests for localhost/private IP skipping in the extractor are wrong per the new design — the extractor should not skip them.
+
+I need to update those tests too — they test behavior that the design says should belong to the scanner, not the extractor. These aren't "fast-check generator bugs" but they are tests that are wrong per the design corrections.
+
+The instruction says "fix the source (and only fix a test where the test itself is wrong... say which tests you changed and why)". The localhost/private/example.com "skips" tests in the extractor test files ARE wrong per the new design — the extractor must not filter these. I'll update them.
+
+Let me also look at the markdown tests that test example.com filtering more carefully:
+[tool] Searching for 'skips (localhost|private|example|\.local|\.test|\.example...' in src
+[tool] status: Completed
+Right, so we have 4 tests in each file that test the skipping behavior. These tests are wrong per the design corrections — the extractors should not skip localhost/private IPs/example.com. The "skips archive hosts" test is correct (extractors should still skip archive hosts).
+
+I'll delete the "skips localhost", "skips private IPs", and "skips .local/.test/.example/example.com" tests from both test files, as they test behavior that should not exist per the design corrections. The archive skipping test should stay.
+
+Now fix `fix.ts`. This is the most complex:
+- For HTML: use in-place editing with sourceCodeLocationInfo, not `$.html()` re-serialization
+- For Markdown: properly strip code spans before applying replacements
+[tool] Creating fix.ts
+[tool] status: Completed
+[tool] Completing #3, #4
+[tool] status: Completed
+Now fix the tests. I need to:
+
+1. Update `links.test.ts`: remove tests that expected the extractor to skip localhost/private IPs/example.com (these now belong to the scanner). The "skips archive hosts" test stays.
+
+2. Update `markdown.test.ts`: same — remove tests that expected extractor to skip localhost/private IPs/example.com.
+
+3. Fix the fast-check property test for `prefix URL is not partially replaced` — the counterexample was `["http://a.aa"," ","https://a.aa"]`, where `suffix` is a space character. `httpUrl` from `fc.webUrl()` should not produce spaces in URLs, but the `suffix` parameter is `fc.string()` which can produce spaces. The resulting `longer = "${base} "` with a space is not a valid URL that would be parsed by `extractMarkdownLinks` as a URL. The test logic is flawed when suffix contains characters that appear in a URL but make it ambiguous.
+
+Let me think about all the failing tests:
+
+1. **`property: applyFixes never touches Markdown inline code span`** — counterexample `["http://a.aa","http://a.aa"]` where dead === archive. The property test does `const md = \`Use \`[link](${dead})\` in your docs.\`` but the backtick in the template literal makes this tricky. Actually when dead === archive, applying the replacement doesn't change anything, but `result.output.includes(dead)` is true and `result.output.includes(archive)` is also true (since they're the same string). So `assert.ok(!result.output.includes(archive))` fails. This is a test bug when `dead === archive`. Fix: add `fc.pre(dead !== archive)`.
+
+2. **`property: after applyFixes, extraction yields archive URL (Markdown)`** — counterexample `["http://a.aa","https://a.aa/'"]`. The archive URL contains `'` which makes the markdown link `[link](https://a.aa/')` and when extracted by `extractMarkdownLinks`, the `'` might cause issues with the INLINE_LINK_RE regex. Let me check: INLINE_LINK_RE is `/!?\[[^\]]*\]\(([^)\s"']+)(?:\s+["'][^"']*["'])?\)/g` — the `[^)\s"']+` stops at `'`. So `https://a.aa/'` would extract as `https://a.aa/` (without the `'`). So `links[0].url !== archive` and the test fails. The fix: `fc.webUrl()` should not produce `'` in URLs. We should filter those out or use a URL that won't have single quotes in it. Actually, `fc.webUrl()` can produce URLs with special chars. We should filter: `.filter(url => !url.includes("'") && !url.includes('"'))`.
+
+3. **`property: prefix URL is not partially replaced (Markdown)`** — counterexample `["http://a.aa"," ","https://a.aa"]` where suffix is `" "`. `longer = "http://a.aa "` which is not a valid URL per `extractMarkdownLinks` (it won't be extracted from `[long](http://a.aa )` because the space ends INLINE_LINK_RE). So `urls.includes(longer)` is false. Fix: filter suffix to only contain URL-continuation characters (no spaces or special chars), or filter longer to be a valid URL.
+
+4. **`applyFixes skips Markdown inline code span`** — the test expects `result.output === 'Use \`[link](https://dead.com)\` in docs.'` (original unchanged), but the actual output is `'Use \`[link](https://archive.org/dead)\` in docs.'`. This means the fix.ts code is NOT properly skipping the inline code span. This is a source code bug that my fix.ts rewrite should address — let me verify my implementation handles this correctly.
+
+Let me trace through the code for `"Use \`[link](https://dead.com)\` in docs."` with dead=`https://dead.com`:
+
+In `rewriteMarkdownLine`:
+1. `stripped = stripCodeSpans(raw)` — the `` `[link](https://dead.com)` `` span gets replaced with null bytes
+2. We build the regex and search in `stripped` — the URL is in the null bytes region, so it won't match
+3. No edits → return `[raw, 0]` → unchanged ✓
+
+That should work. Let me also check for issue #1 — the property test `applyFixes never touches Markdown inline code span` with counterexample `["http://a.aa","http://a.aa"]`. When dead === archive:
+- `const md = \`Use \`[link](${dead})\` in your docs.\``
+- `replacements = new Map([[dead, archive]])` where dead === archive
+- `result.output.includes(dead)` → true ✓  
+- `result.output.includes(archive)` → also true (since dead === archive and it's in the code span that shouldn't be touched, but the original string still contains the URL)
+- `assert.ok(!result.output.includes(archive))` → FAILS because the URL is still in the code span (even unchanged), so it appears in the output
+
+The test assumes that after applying a replacement, the archive URL should NOT be in the code span part. But if dead === archive, the original URL is BOTH dead and archive. The fix is to add `fc.pre(dead !== archive)` to avoid this degenerate case.
+
+Now let me update the test files:
+[tool] Reading links.test.ts:201-320
+[tool] status: Completed
+Now I need to update the tests. The key changes:
+
+**links.test.ts:**
+- `extractHtmlLinks skips localhost` → extractor now returns localhost links → change to verify it DOES extract localhost (or update to test scanner behavior). Since the test tests the wrong thing, I'll update it to reflect the new behavior: the extractor DOES return localhost links.
+- `extractHtmlLinks skips private IPs` → same
+- `extractHtmlLinks skips .local/.test/.example TLDs` → same  
+- `extractHtmlLinks deduplicates by URL` → needs updating: now deduplicates by (url, line). Same URL on same line = 1 result. Same URL on different lines = 2 results.
+
+The `extractHtmlLinks deduplicates by URL` test has two anchors on the SAME line? Let me check:
+```html
+<a href="https://example.com/page">link1</a>
+<a href="https://example.com/page">link2</a>
+```
+These are on separate lines (line 2 and line 3 of the HTML string). So with (url, line) deduplication, they'd produce 2 results. The test expects 1. I need to update this test.
+
+Let me now write the updated test files:
+[tool] Editing links.test.ts
+[tool] status: Completed
+[tool] Editing links.test.ts
+[tool] status: Completed
+[tool] Editing links.test.ts
+[tool] status: Completed
+[tool] Editing links.test.ts
+[tool] status: Completed
+Now fix `markdown.test.ts`:
+[tool] Reading markdown.test.ts:281-330
+[tool] status: Completed
+[tool] Editing markdown.test.ts
+[tool] status: Completed
+Now fix the fast-check property tests in `fix.test.ts`:
+
+1. `property: applyFixes never touches Markdown inline code span` — fails when dead === archive. Add `fc.pre(dead !== archive)`.
+
+2. `property: after applyFixes, extraction yields archive URL (Markdown)` — fails when archive URL contains `'` which truncates during extraction. Filter URLs to not contain `'` or `"`.
+
+3. `property: prefix URL is not partially replaced (Markdown)` — fails when suffix contains spaces. Filter `longer` to be a valid URL (no spaces).
+[tool] Reading fix.test.ts:2-101
+[tool] status: Completed
+[tool] Reading fix.test.ts:101-160
+[tool] status: Completed
+Now I'll fix the three property tests:
+
+**Property 2: fenced code block** — when `dead === archive`, `result.output.includes(archive)` will be true (because archive is the same as dead and dead is in the fenced block). Same issue. Fix: add `fc.pre(dead !== archive)`.
+
+**Property 3: inline code span** — same issue: when dead === archive, `result.output.includes(archive)` is true. Fix: add `fc.pre(dead !== archive)`.
+
+**Property 4 (Markdown)**: archive URL contains `'` → extraction truncates it. Fix: filter both URLs to not contain `'` or `"` in the path part that would appear in a Markdown link `(url)`.
+
+**Property 5: prefix URL** — `longer` with space in suffix is not a valid URL and won't be extracted. Fix: filter `suffix` to only contain URL-safe characters and not start with space.
+[tool] Editing fix.test.ts
+[tool] status: Completed
+Now add `httpUrl` alias and fix the property test references:
+[tool] Editing fix.test.ts
+[tool] status: Completed
+Now fix the three property tests that fail:
+[tool] Editing fix.test.ts
+[tool] status: Completed
+[tool] Editing fix.test.ts
+[tool] status: Completed
+[tool] Editing fix.test.ts
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+Now update the design.md Developer SDK section with the 5 design corrections:
+[tool] Reading design.md:131-330
+[tool] status: Completed
+I can see the Developer SDK section. I need to find the exact text to replace in the design.md file. Let me find the precise line number:
+[tool] Searching for '## Developer SDK'
+[tool] status: Completed
+[tool] Reading design.md:286-315
+[tool] status: Completed
+Now I'll update the Developer SDK section in design.md. The key changes to make are:
+1. `src/links.ts` Rules: remove the `isIgnoredHost` bullet and change the normalization note
+2. `src/markdown.ts`: fix dedup note (no longer has isIgnoredHost)
+3. `src/fix.ts` HTML mode: change from `$.html()` to in-place editing
+4. Add a "Design corrections" subsection
+[tool] Editing design.md
+[tool] status: Completed
+Error: Internal error (code -32603): Encountered an error in the response stream: The monthly usage limit has been reached (request_id: 2ed9a451-9d5c-4d86-825a-1ba2da28dd60)

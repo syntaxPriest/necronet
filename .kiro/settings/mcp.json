@@ -5,6 +5,12 @@
       "args": ["mcp-server-fetch"],
       "disabled": false,
       "autoApprove": []
+    },
+    "necronet": {
+      "command": "node",
+      "args": ["--experimental-strip-types", "packages/necronet-mcp/dist/index.js"],
+      "disabled": false,
+      "autoApprove": ["scan_links", "check_url", "raise_page"]
     }
   }
 }
