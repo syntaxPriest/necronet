@@ -2,7 +2,7 @@
 
 Working notes for the Devpost entry.
 
-## Demo video (recorded 2026-12-02, about 2:15)
+## Demo video (final: https://youtu.be/MtKThYEkd4o, 2:48, recorded 2026-12-03)
 
 Recorded from the live site with Playwright, voiceover by macOS `say` (Daniel). Scenes:
 
